@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#6F2D5F">
+<title>Candy Auctioneer — Host</title>
+<link rel="stylesheet" href="/static/brand/tokens.css">
+<link rel="stylesheet" href="/static/host.css">
+<script src="/static/host-panels.js" defer></script>
+<script src="/static/host.js" defer></script>
+<script src="/static/host-caller.js" defer></script>
+<script src="/static/host-pedro.js" defer></script>
+<script src="/static/host-link.js" defer></script>
+</head>
+<body data-page="host">
+<div id="conn-banner" class="conn-banner hidden" role="alert">Connection lost — reconnecting…</div>
+<div id="demo-badge" class="demo-badge hidden">DEMO MODE</div>
+
+<header class="topbar">
+  <div class="lot-info">
+    <div id="lot-number" class="lot-number">Item —</div>
+    <div id="lot-name" class="lot-name">—</div>
+    <div id="lot-clue" class="lot-clue"></div>
+  </div>
+  <div class="clock-box">
+    <div id="clock" class="clock">--</div>
+    <div id="phase-label" class="phase-label">Ready</div>
+  </div>
+  <div class="money-box">
+    <div class="money-row"><span class="money-key">High bid</span><span id="high-bid" class="money-val">—</span></div>
+    <div class="money-row"><span class="money-key">Bidder</span><span id="high-bidder" class="money-val">—</span></div>
+    <div class="money-row"><span class="money-key">Pot</span><span id="pot" class="money-val">$0</span></div>
+  </div>
+</header>
+
+<section id="pedro" class="pedro hidden" aria-live="polite">
+  <div class="pedro-top">
+    <div class="pedro-words"><small id="pedro-heard"></small><strong id="pedro-says"></strong></div>
+    <button id="pedro-close" class="ctl small" type="button" aria-label="Close">&times;</button>
+  </div>
+  <div id="pedro-card" class="pedro-card hidden">
+    <button id="pedro-yes" class="ctl start" type="button">Yes</button>
+    <button id="pedro-no" class="ctl" type="button">No</button>
+  </div>
+  <form id="pedro-form" class="pedro-form" autocomplete="off">
+    <input id="pedro-text" type="text" maxlength="200" enterkeyhint="send" placeholder="Type to Pedro" aria-label="Type to Pedro">
+    <button id="pedro-send" class="ctl" type="submit">Send</button>
+  </form>
+</section>
+
+<div class="controls">
+  <button id="btn-start" class="ctl start" type="button">Start</button>
+  <button id="btn-pause" class="ctl" type="button">Pause</button>
+  <button id="btn-sold" class="ctl sold" type="button">Sold!</button>
+  <button id="btn-undo" class="ctl" type="button">Undo</button>
+  <button id="btn-pedro" class="ctl" type="button" hidden>Ask Pedro</button>
+  <!-- In line on the laptop, a drawer on the phone. -->
+  <div id="more" class="more">
+    <button id="btn-skip" class="ctl" type="button">Skip</button>
+    <button id="btn-payout" class="ctl" type="button">Payout</button>
+    <button id="btn-continue" class="ctl" type="button">Continue</button>
+    <button id="btn-mute" class="ctl" type="button">Mute</button>
+    <button id="btn-voice-bids" class="ctl switch" type="button" role="switch" aria-checked="true">Voice bids: automatic</button>
+    <button id="btn-jokes" class="ctl switch" type="button" role="switch" aria-checked="false">Jokes off</button>
+    <button id="btn-wake" class="ctl switch" type="button" role="switch" aria-checked="true" hidden>Wake word on</button>
+    <button id="btn-effects" class="ctl switch" type="button" role="switch" aria-checked="true">Sound effects on</button>
+  </div>
+</div>
+
+<div class="bidbar">
+  <span class="bidbar-label">Bid</span>
+  <span id="pending-amount" class="pending-amount">$20</span>
+  <button class="quick" type="button" data-step="5">+5 <small></small></button>
+  <button class="quick" type="button" data-step="10">+10 <small></small></button>
+  <button class="quick" type="button" data-step="20">+20 <small></small></button>
+  <input id="custom-amount" type="number" inputmode="numeric" min="20" step="5" placeholder="custom $" aria-label="Custom bid amount">
+  <button id="suggestion" class="suggestion hidden" type="button" title="Tap to fill the bid amount"></button>
+</div>
+
+<div id="accept" class="accept" aria-live="polite"></div>
+
+<!-- The phone's main view: call an amount, hear a name, tap it. -->
+<section class="caller">
+  <div class="ask">
+    <button id="ask-down" class="ctl small" type="button">&minus;5</button>
+    <div class="ask-now"><small>Asking</small><span id="ask-amount">$20</span></div>
+    <button id="ask-up" class="ctl" type="button">+5</button>
+    <button id="ask-custom" class="ctl small" type="button">Custom</button>
+  </div>
+  <div class="hammer">
+    <button id="call-sold" class="ctl sold" type="button">Sold!</button>
+    <button id="call-next" class="ctl start" type="button">Next</button>
+  </div>
+  <button id="call-pedro" class="ctl" type="button" hidden>Ask Pedro</button>
+  <div class="side">
+    <button id="call-undo" class="ctl" type="button">Undo</button>
+    <button id="call-pause" class="ctl" type="button">Pause</button>
+    <button id="btn-names" class="ctl" type="button" aria-expanded="false" aria-controls="grid">Names</button>
+    <button id="btn-more" class="ctl" type="button" aria-expanded="false" aria-controls="more">More</button>
+  </div>
+</section>
+
+<div id="panel" class="panel hidden"></div>
+<main class="grid" id="grid"></main>
+
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal-box">
+    <div id="modal-title" class="modal-title">Over balance!</div>
+    <p id="modal-text" class="modal-text"></p>
+    <div class="modal-actions">
+      <button id="btn-allow" class="ctl allow" type="button">Allow anyway</button>
+      <button id="btn-cancel" class="ctl" type="button">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden" role="status"></div>
+</body>
+</html>

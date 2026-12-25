@@ -1,0 +1,220 @@
+/* The TV stage in the SoyPete Tech design system (brand/tokens.css). Drawn for
+   1920x1080: --u is one of those pixels, scaled to the screen, so 1280x720 has
+   the same layout. Flat fills, black outlines, one hard shadow (the bid). */
+:root {
+  --u: min(0.052083vw, 0.092592vh);
+  --line: calc(6 * var(--u)) solid var(--outline);
+  --corner: calc(var(--radius-md) * 2);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: var(--surface-code);
+  color: var(--on-plum);
+  font-family: var(--font-text);
+  overflow: hidden;
+}
+.hidden { display: none !important; }
+.invisible { visibility: hidden; }
+
+.stage {
+  position: relative; margin: 0 auto;
+  width: calc(1920 * var(--u)); height: calc(1080 * var(--u));
+  text-align: center;
+  /* The wall, then a flat floor under the show (hard stops, not a fade). */
+  background: linear-gradient(to bottom, var(--plum) 83%, var(--outline) 83% 83.6%, var(--surface-code) 83.6%);
+}
+/* Everything is placed on the stage itself. The price sits in the exact centre:
+   the item above it, the bidder under it, the characters at the sides. */
+.lot-count, .headline-box, .top-right, #pedro, .badge, .item-card, .lot-clue,
+.bid-box, .clock-box, #big-jar, .winners, .pot-box { position: absolute; }
+
+h1, h2, .lot-count, .badge, .bid-val, .bidder, .clock, .w-who, .pot { font-family: var(--font-display); font-weight: 700; }
+.bid-key, .winners-title, .demo-badge { font-family: var(--font-mono); font-weight: 700; text-transform: uppercase; }
+
+/* ---- top ---- */
+.lot-count {
+  left: calc(32 * var(--u)); top: calc(52 * var(--u));
+  white-space: nowrap; font-size: calc(58 * var(--u));
+}
+.headline-box {
+  left: calc(460 * var(--u)); width: calc(1000 * var(--u)); top: calc(22 * var(--u)); height: calc(124 * var(--u));
+  display: flex; justify-content: center; align-items: center;
+}
+.headline {
+  max-width: 100%; white-space: nowrap;
+  font-size: calc(94 * var(--u)); line-height: 1.16;
+  padding: 0 calc(44 * var(--u)); border-radius: var(--radius-full);
+  background: var(--cyan); border: var(--line); color: var(--on-fill);
+}
+[data-scene="ready"] .headline, [data-scene="paused"] .headline { background: var(--surface-raised); }
+[data-scene="going_once"] .headline, [data-scene="payout"] .headline { background: var(--pedro-orange); }
+[data-scene="going_twice"] .headline { background: var(--danger); color: var(--on-plum); }
+[data-scene="sold"] .headline, [data-scene="steal_pick"] .headline { background: var(--teal); }
+[data-scene="trade"] .headline { background: var(--sky); }
+/* A drawn pause sign. */
+[data-scene="paused"] .headline::before {
+  content: ""; display: inline-block; width: 0.62em; height: 0.66em; margin-right: 0.45em;
+  border-left: 0.2em solid var(--outline); border-right: 0.2em solid var(--outline);
+}
+.top-right { right: calc(32 * var(--u)); top: calc(30 * var(--u)); display: flex; align-items: center; gap: calc(16 * var(--u)); }
+.demo-badge {
+  background: var(--pedro-orange); color: var(--on-fill); border: var(--line);
+  font-size: calc(20 * var(--u)); padding: calc(4 * var(--u)) calc(10 * var(--u)); border-radius: var(--radius-md);
+}
+.sound-button {
+  cursor: pointer; white-space: nowrap;
+  font: 700 calc(28 * var(--u)) var(--font-display); color: var(--on-fill); background: var(--cyan);
+  border: var(--line); border-radius: var(--radius-full); padding: calc(8 * var(--u)) calc(18 * var(--u));
+}
+.logo { display: block; width: calc(120 * var(--u)); height: calc(120 * var(--u)); object-fit: contain; }
+
+/* ---- the middle: the small item card, then the big bid card ---- */
+.item-card, .lot-clue, .bid-box { left: calc(580 * var(--u)); width: calc(760 * var(--u)); }
+.item-card {
+  top: calc(158 * var(--u)); height: calc(166 * var(--u));
+  display: flex; align-items: center; gap: calc(16 * var(--u)); padding: calc(6 * var(--u)) calc(20 * var(--u));
+  background: var(--surface-raised); color: var(--on-fill); border: var(--line); border-radius: var(--corner);
+}
+.lot-name { flex: 1; min-width: 0; font-size: calc(66 * var(--u)); line-height: 1.08; }
+.lot-name.numbered { font-size: calc(128 * var(--u)); white-space: nowrap; }
+.bid-box {
+  top: calc(343 * var(--u)); height: calc(476 * var(--u));
+  background: var(--surface-raised); color: var(--on-fill);
+  border: var(--line); border-radius: var(--corner);
+  box-shadow: calc(12 * var(--u)) calc(12 * var(--u)) 0 0 var(--outline);
+  padding: 0 calc(12 * var(--u));
+}
+.bid-key { height: calc(51 * var(--u)); line-height: calc(60 * var(--u)); font-size: calc(36 * var(--u)); }
+/* The price's middle is the middle of the screen: 540 of 1080. */
+.bid-val {
+  height: calc(280 * var(--u)); line-height: calc(280 * var(--u)); white-space: nowrap;
+  font-size: calc(300 * var(--u)); color: var(--plum);
+}
+.bidder { height: calc(108 * var(--u)); line-height: calc(108 * var(--u)); white-space: nowrap; font-size: calc(96 * var(--u)); }
+.lot-clue {
+  top: calc(836 * var(--u)); max-height: calc(58 * var(--u)); overflow: hidden;
+  font-size: calc(34 * var(--u)); line-height: 1.2;
+}
+.lot-clue:empty { display: none; }
+
+/* ---- left: the auctioneer and the dogs ---- */
+#pedro { left: calc(20 * var(--u)); top: calc(168 * var(--u)); width: calc(544 * var(--u)); height: calc(726 * var(--u)); }
+#fx-auctioneer { width: 100%; height: 100%; }
+
+/* ---- the prize picture, inside the item card ---- */
+.art { flex: none; width: calc(200 * var(--u)); height: 100%; position: relative; }
+.art:empty { display: none; }
+.art > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.badge {
+  z-index: 1; left: calc(598 * var(--u)); top: calc(361 * var(--u));
+  display: flex; align-items: center; gap: calc(8 * var(--u));
+  font-size: calc(26 * var(--u)); color: var(--on-fill);
+  padding: 0 calc(16 * var(--u)); border-radius: var(--radius-full); border: var(--line);
+}
+.badge.wrapped { background: var(--pedro-orange); }
+.badge.visible { background: var(--teal); }
+.badge svg { width: 1em; height: 1em; }
+
+/* ---- right: the clock beside the price, PedroBot standing below ---- */
+.clock-box { left: calc(1374 * var(--u)); width: calc(508 * var(--u)); top: calc(405 * var(--u)); display: flex; justify-content: center; }
+.clock { font-size: calc(140 * var(--u)); line-height: 1; min-width: 2ch; color: var(--on-fill); }
+.clock.urgent { color: var(--danger); }
+.clock.stopped { color: var(--ink-muted); }
+.fx-clock { width: calc(270 * var(--u)); height: calc(270 * var(--u)); }
+/* With no clock running, a big pot jar stands where the clock goes. */
+#big-jar { left: calc(1478 * var(--u)); width: calc(300 * var(--u)); top: calc(356 * var(--u)); height: calc(372 * var(--u)); display: none; }
+.clock-box.invisible ~ #big-jar { display: block; }
+
+#pedrobot {    /* the head alone, until the full body has loaded (or if it never does) */
+  position: absolute; left: calc(40 * var(--u)); top: calc(300 * var(--u));
+  width: calc(310 * var(--u)); height: calc(204 * var(--u)); object-fit: contain;
+}
+#pedro.ready #pedrobot { display: none; }
+#pedro:not(.ready) .pedro-all { visibility: hidden; }
+
+/* Pedro's own states (window.pedro.set). The rest of his acting is in fx.css,
+   the same [data-pose] rules SoyPete had. */
+.pedro-lean { transform-origin: 600px 1650px; transition: transform .35s; }
+[data-pedro="listening"] .pedro-lean { transform: rotate(-6deg); }
+[data-pedro="thinking"] .pedro-lean { transform: rotate(4deg); }
+[data-pedro="talking"] .pedro-lean { animation: pedro-bob .7s ease-in-out infinite; }
+[data-pose="point"] .pedro-lean { animation: pedro-bob .5s ease-in-out 3; }
+[data-pose="twice"] .pedro-lean { transform: rotate(3deg); }
+/* Raised higher than SoyPete's, so the gavel stays clear of the eyes. */
+[data-pose="once"] .rig-pedro .rig-arm-right { transform: rotate(3deg) scale(1.1); }
+[data-pose="twice"] .rig-pedro .rig-arm-right { transform: rotate(-6deg) scale(1.22); }
+[data-pose="cheer"] .rig-pedro .rig-arm-right { transform: rotate(-4deg) scale(1.16); }
+.pedro-frame image { clip-path: url(#pedro-noarm); }
+.dancing .pedro-frame image { clip-path: none; }
+.pedro-handgavel, .dancing .pedro-arm { opacity: 0; }
+.dancing .pedro-handgavel { opacity: 1; }
+.pedro-eye, .pedro-mouth { display: none; }
+[data-pedro="listening"] .pedro-eye { display: inline; animation: pedro-glow 1.2s ease-in-out infinite; }
+[data-pedro="talking"] .pedro-mouth, .fx-talking .pedro-mouth {
+  display: inline; transform-box: fill-box; transform-origin: 50% 0; animation: pedro-chat .32s steps(2, jump-none) infinite;
+}
+.dancing .pedro-eye, .dancing .pedro-mouth { display: none; }
+
+.pedro-say {
+  position: absolute; left: calc(310 * var(--u)); top: calc(-36 * var(--u)); display: none; align-items: center; gap: calc(12 * var(--u));
+  font: 700 calc(34 * var(--u)) var(--font-display); color: var(--on-fill); white-space: nowrap;
+  background: var(--cyan); border: var(--line); border-radius: var(--radius-full); padding: calc(2 * var(--u)) calc(20 * var(--u));
+}
+[data-pedro="listening"] .pedro-listening, [data-pedro="thinking"] .pedro-thinking { display: flex; }
+.pedro-thinking { background: var(--surface-raised); height: calc(48 * var(--u)); }
+.pedro-say i {
+  width: .6em; height: .6em; border-radius: 50%; background: var(--surface-raised); border: 0.14em solid var(--outline);
+  animation: pedro-ring 1.2s ease-out infinite;
+}
+.pedro-say b { width: calc(16 * var(--u)); height: calc(16 * var(--u)); border-radius: 50%; background: var(--plum); animation: pedro-glow 1.2s ease-in-out infinite; }
+.pedro-say b:nth-child(2) { animation-delay: .4s; }
+.pedro-say b:nth-child(3) { animation-delay: .8s; }
+
+@keyframes pedro-bob { 50% { transform: translateY(-30px); } }
+@keyframes pedro-glow { 50% { opacity: .35; } }
+@keyframes pedro-chat { 50% { transform: scaleY(.25); } }
+@keyframes pedro-ring { 0% { box-shadow: 0 0 0 0 var(--outline); } 100% { box-shadow: 0 0 0 calc(16 * var(--u)) transparent; } }
+.fx-paused #pedro * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { #pedro * { animation: none !important; transition: none !important; } }
+
+/* Sharing has no price: its card takes the middle. */
+[data-scene="trade"] .bid-box { visibility: hidden; }
+[data-scene="trade"] .item-card { flex-direction: column; height: calc(663 * var(--u)); padding: calc(20 * var(--u)); }
+[data-scene="trade"] .art { flex: 1; min-height: 0; width: 100%; }
+[data-scene="trade"] .lot-name { flex: none; width: 100%; }
+
+/* ---- bottom ---- */
+.winners { left: calc(32 * var(--u)); width: calc(1416 * var(--u)); top: calc(912 * var(--u)); text-align: left; }
+.winners-title { display: inline-block; font-size: calc(22 * var(--u)); }
+.winners-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(16 * var(--u)); margin-top: calc(6 * var(--u)); }
+.winner {
+  background: var(--surface-raised); color: var(--on-fill); border: var(--line); border-radius: var(--corner);
+  padding: calc(2 * var(--u)) calc(16 * var(--u)); min-width: 0;
+}
+.w-who { display: flex; justify-content: space-between; gap: calc(10 * var(--u)); font-size: calc(42 * var(--u)); }
+.w-price { color: var(--plum); }
+.w-gift { color: var(--magenta); }
+.w-what { display: block; font-size: calc(26 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.winner-empty { grid-column: 1 / -1; justify-self: start; font-size: calc(34 * var(--u)); }
+.pot-box {
+  right: calc(32 * var(--u)); width: calc(420 * var(--u)); top: calc(912 * var(--u)); height: calc(148 * var(--u));
+  display: flex; align-items: center; justify-content: center; gap: calc(18 * var(--u));
+  background: var(--teal); color: var(--on-fill); border: var(--line); border-radius: var(--corner);
+}
+#fx-jar { flex: none; width: calc(100 * var(--u)); height: calc(124 * var(--u)); }
+.pot { font-size: calc(58 * var(--u)); white-space: nowrap; }
+
+.conn-banner {
+  position: fixed; top: 0; left: 0; z-index: 70;
+  background: var(--danger); color: var(--on-plum);
+  padding: calc(4 * var(--u)) calc(16 * var(--u)); font-size: calc(24 * var(--u)); font-weight: 700;
+}
+
+/* mic.js adds its own button: top of the right column, above the clock. */
+body > button[aria-pressed] {
+  left: auto !important; bottom: auto !important;
+  right: calc(32 * var(--u)) !important; top: calc(176 * var(--u)) !important;
+  max-width: calc(508 * var(--u)) !important;
+  border: var(--line); background: var(--surface-raised); color: var(--on-fill);
+}

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Candy Auctioneer — Room</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/brand/tokens.css" onerror="this.onerror=null;this.href='brand/tokens.css'">
+<link rel="stylesheet" href="/static/room.css" onerror="this.onerror=null;this.href='room.css'">
+<link rel="stylesheet" href="/static/fx/fx.css" onerror="this.onerror=null;this.href='fx/fx.css'">
+</head>
+<body data-page="room">
+<div id="conn-banner" class="conn-banner fx-text hidden">Connection lost — reconnecting…</div>
+
+<main class="stage">
+  <header class="top">
+    <div id="lot-count" class="lot-count fx-text">Item —</div>
+    <div class="headline-box"><h2 id="headline" class="headline fx-text">Get ready!</h2></div>
+    <div class="top-right">
+      <div id="demo-badge" class="demo-badge fx-text hidden">Demo mode</div>
+      <button id="sound-enable" class="sound-button fx-text">Tap for sound</button>
+      <img class="logo" data-fx-logo src="/static/brand/spt-logo.png" onerror="this.onerror=null;this.src='brand/spt-logo.png'" alt="SoyPete Tech">
+    </div>
+  </header>
+
+  <section class="left">
+    <div id="pedro" data-pedro="idle">
+        <div id="fx-auctioneer"></div>
+        <img id="pedrobot" src="/static/brand/pedrobot.png" onerror="this.onerror=null;this.src='brand/pedrobot.png'" alt="PedroBot">
+        <div class="pedro-say pedro-listening fx-text"><i></i>Listening</div>
+        <div class="pedro-say pedro-thinking fx-text"><b></b><b></b><b></b></div>
+      </div>
+  </section>
+
+  <section class="center">
+    <div id="wrapped-badge" class="badge wrapped fx-text hidden"><svg viewBox="0 0 24 24" aria-hidden="true" fill="#fff" stroke="#000" stroke-width="2" stroke-linejoin="round"><path d="M3 9h18v5H3zM5 14h14v8H5z"/><path d="M12 9v13M12 9C8 9 5 3 9 3c2 0 3 4 3 6 0-2 1-6 3-6 4 0 1 6-3 6"/></svg>WRAPPED</div>
+    <div id="visible-badge" class="badge visible fx-text hidden">VISIBLE</div>
+    <div class="item-card">
+      <div id="fx-prize" class="art"></div>
+      <h1 id="lot-name" class="lot-name fx-text">Candy Auctioneer</h1>
+    </div>
+    <p id="lot-clue" class="lot-clue fx-text"></p>
+  </section>
+
+  <section class="right">
+    <div id="bid-box" class="bid-box">
+      <div id="bid-key" class="bid-key fx-text">Starts at</div>
+      <div id="high-bid" class="bid-val fx-text">$20</div>
+      <div id="high-bidder" class="bidder fx-text"></div>
+    </div>
+    <div id="clock-box" class="clock-box invisible">
+      <div id="clock" class="clock fx-text">--</div>
+    </div>
+    <div id="big-jar" aria-hidden="true"></div>
+  </section>
+
+  <footer class="bottom">
+    <div class="winners">
+      <div class="winners-title fx-text">Recent winners</div>
+      <div id="winners-list" class="winners-list"></div>
+    </div>
+    <div class="pot-box">
+      <div id="fx-jar"></div>
+      <div id="pot" class="pot fx-text">Pot $0</div>
+    </div>
+  </footer>
+</main>
+
+<script>
+// If the server paths fail (the file opened directly), load the file next door.
+function retry(failed, src) {
+  var el = document.createElement('script');
+  el.async = false;
+  el.src = src;
+  failed.parentNode.appendChild(el);
+}
+</script>
+<script src="/static/fx/art.js" onerror="retry(this, 'fx/art.js')"></script>
+<script src="/static/fx/pedrobot.js" onerror="retry(this, 'fx/pedrobot.js')"></script>
+<script>window.pedro = window.pedro || { set: function (s) { this.want = s; } };</script>
+<script src="/static/fx/pedro.js" onerror="retry(this, 'fx/pedro.js')"></script>
+<script src="/static/fx/dogs.js" onerror="retry(this, 'fx/dogs.js')"></script>
+<script src="/static/fx/particles.js" onerror="retry(this, 'fx/particles.js')"></script>
+<script src="/static/fx/fx.js" onerror="retry(this, 'fx/fx.js')"></script>
+<script src="/static/room.js" onerror="retry(this, 'room.js')"></script>
+<!-- Scripts that need window.auctionRoomStream go after room.js. -->
+<script src="/static/fx/sfx.js" onerror="retry(this, 'fx/sfx.js')"></script>
+<script src="/static/fx/cannons.js" onerror="retry(this, 'fx/cannons.js')"></script>
+<script src="/static/voice.js" onerror="retry(this, 'voice.js')"></script>
+<script src="/static/mic.js" onerror="retry(this, 'mic.js')"></script>
+<script src="/static/ask.js" onerror="retry(this, 'ask.js')"></script>
+<script>
+if (/[?&]demo=1/.test(location.search)) {
+  (function () {
+    var el = document.createElement('script');
+    el.src = '/static/demo.js';
+    el.onerror = function () { retry(el, 'demo.js'); };
+    document.body.appendChild(el);
+  })();
+}
+</script>
+</body>
+</html>

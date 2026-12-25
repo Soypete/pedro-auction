@@ -1,0 +1,183 @@
+/* Styles for web/static/fx. Nothing here flashes: the fastest pulse is 1 Hz. */
+.fx-rig, .fx-gift, .fx-candy, .fx-trade, .fx-jar { display: block; width: 100%; height: 100%; overflow: visible; }
+
+.fx-particles { position: fixed; inset: 0; z-index: 50; pointer-events: none; }
+
+/* ---- auctioneer poses ---- */
+.rig-all { animation: rig-bob 3s ease-in-out infinite; }
+.rig-arm-left, .rig-arm-right, .rig-head { transition: transform .28s cubic-bezier(.3, 1.4, .5, 1); }
+.rig-arm-left { transform-origin: 370px 930px; }
+.rig-arm-right { transform-origin: 790px 895px; }
+.rig-head { transform-origin: 600px 790px; }
+.rig-brows { transition: transform .2s; }
+.rig-lids { opacity: 0; animation: rig-blink 4.6s infinite; }
+.rig-mouth > g { opacity: 0; }
+.rig-mouth .m-open { opacity: 1; }
+.rig-impact { opacity: 0; }
+
+/* the dogs: a little wiggle, a hop on SOLD and at payout */
+.rig-dog { animation: rig-sniff 5s ease-in-out infinite; }
+.rig-dog.second { animation-delay: -2.2s; }
+[data-pose="gavel"] .rig-dog, [data-pose="cheer"] .rig-dog { animation: rig-hop .6s ease-in-out .7s 4; }
+[data-pose="gavel"] .rig-dog.second, [data-pose="cheer"] .rig-dog.second { animation-delay: .9s; }
+[data-pose="paused"] .rig-dog { animation: none; }
+@keyframes rig-sniff { 80%, 100% { transform: translateY(0); } 90% { transform: translateY(-18px); } }
+
+/* bid: point the gavel out at the crowd */
+[data-pose="point"] .rig-arm-right { transform: rotate(34deg) scale(1.1); }
+[data-pose="point"] .rig-head { transform: rotate(4deg); }
+[data-pose="point"] .rig-brows { transform: translateY(-14px); }
+[data-pose="point"] .rig-mouth .m-open { opacity: 0; }
+[data-pose="point"] .rig-mouth .m-grin { opacity: 1; }
+
+/* going once, going twice: the gavel goes higher each time */
+[data-pose="once"] .rig-arm-right { transform: rotate(-9deg) scale(1.07); }
+[data-pose="twice"] .rig-arm-right { transform: rotate(-24deg) scale(1.18); }
+[data-pose="once"] .rig-brows { transform: translateY(-14px); }
+[data-pose="twice"] .rig-brows { transform: translateY(-24px); }
+[data-pose="twice"] .rig-mouth .m-open { opacity: 0; }
+[data-pose="twice"] .rig-mouth .m-oh { opacity: 1; }
+
+/* sold: one big swing, a second bang, and the gavel stays on the block */
+[data-pose="gavel"] .rig-arm-right { animation: rig-slam 1.5s ease-in both; }
+[data-pose="gavel"] .rig-impact { animation: rig-hit 1.5s linear both; }
+[data-pose="gavel"] .rig-arm-left { transform: rotate(46deg); }
+[data-pose="gavel"] .rig-mouth .m-open { opacity: 0; }
+[data-pose="gavel"] .rig-mouth .m-grin { opacity: 1; }
+
+/* payout and trade: cheer */
+[data-pose="cheer"] .rig-all { animation: rig-hop .8s ease-in-out infinite; }
+[data-pose="cheer"] .rig-arm-left { transform: rotate(96deg); }
+[data-pose="cheer"] .rig-arm-right { transform: rotate(-18deg) scale(1.12); }
+[data-pose="cheer"] .rig-mouth .m-open { opacity: 0; }
+[data-pose="cheer"] .rig-mouth .m-grin { opacity: 1; }
+
+/* paused: relaxed, gavel resting, holding still */
+[data-pose="paused"] .rig-arm-right { transform: rotate(66deg); }
+[data-pose="paused"] .rig-mouth .m-open { opacity: 0; }
+[data-pose="paused"] .rig-mouth .m-smile { opacity: 1; }
+
+/* talking: four mouth shapes in turn, with the head and brows */
+.fx-talking [data-pose] .rig-mouth > g { opacity: 0; }
+.fx-talking [data-pose] .rig-mouth > .m-open { animation: rig-say .64s linear infinite; }
+.fx-talking [data-pose] .rig-mouth > .m-ee { animation: rig-say .64s linear -.48s infinite; }
+.fx-talking [data-pose] .rig-mouth > .m-oh { animation: rig-say .64s linear -.32s infinite; }
+.fx-talking [data-pose] .rig-mouth > .m-smile { animation: rig-say .64s linear -.16s infinite; }
+.fx-talking .rig-head { animation: rig-nod 1.3s ease-in-out infinite; }
+.fx-talking .rig-brows { animation: rig-brow 1.9s ease-in-out infinite; }
+
+@keyframes rig-say { 0%, 24.9% { opacity: 1; } 25%, 100% { opacity: 0; } }
+@keyframes rig-bob { 50% { transform: translateY(12px); } }
+@keyframes rig-hop { 50% { transform: translateY(-55px); } }
+@keyframes rig-blink { 0%, 93%, 100% { opacity: 0; } 94%, 98% { opacity: 1; } }
+@keyframes rig-nod { 30% { transform: rotate(3.5deg); } 70% { transform: rotate(-2.5deg); } }
+@keyframes rig-brow { 40% { transform: translateY(-20px); } 60% { transform: translateY(0); } 80% { transform: translateY(-12px); } }
+@keyframes rig-slam {
+  0% { transform: rotate(0); } 34% { transform: rotate(-42deg); } 48% { transform: rotate(68deg); }
+  66% { transform: rotate(18deg); } 80%, 100% { transform: rotate(66deg); }
+}
+@keyframes rig-hit { 0%, 46% { opacity: 0; } 48%, 62% { opacity: 1; } 68%, 78% { opacity: 0; } 80%, 96% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---- gift box and candy ---- */
+.gift-all { transform-origin: 150px 270px; animation: gift-wiggle 2.2s ease-in-out infinite; }
+@keyframes gift-wiggle {
+  0%, 55%, 100% { transform: rotate(0); }
+  62% { transform: rotate(-6deg); } 70% { transform: rotate(6deg); }
+  78% { transform: rotate(-4deg); } 86% { transform: rotate(3deg); }
+}
+.gift-lid { transform-origin: 150px 130px; }
+.fx-reveal .gift-all { animation: gift-shake .8s ease-in-out 1; }
+.fx-reveal .gift-lid { animation: gift-pop .6s .8s cubic-bezier(.2, .8, .3, 1.2) forwards; }
+.fx-reveal .gift-prize { opacity: 0; transform-origin: 150px 90px; animation: gift-rise .6s .85s ease-out forwards; }
+@keyframes gift-shake { 20%, 60% { transform: rotate(-8deg); } 40%, 80% { transform: rotate(8deg); } }
+@keyframes gift-pop { to { transform: translate(135px, -75px) rotate(48deg); } }
+@keyframes gift-rise {
+  from { opacity: 0; transform: translateY(120px) scale(.3); }
+  to { opacity: 1; transform: translateY(0) scale(1.15); }
+}
+.fx-candy { animation: candy-float 3.2s ease-in-out infinite; }
+@keyframes candy-float { 50% { transform: translateY(-3%) rotate(2deg); } }
+
+/* ---- pot jar ---- */
+.jar-fill { transition: transform .9s ease-out; }
+
+/* ---- countdown ring ---- */
+.fx-clock { position: relative; display: flex; align-items: center; justify-content: center; }
+.fx-clock > .clock { position: relative; }
+.fx-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring-track { fill: #fff; stroke: #000; stroke-width: 20; }
+.ring-left { fill: none; stroke: #00C89A; stroke-width: 12; stroke-linecap: round; transition: stroke-dashoffset .2s linear, stroke .3s; }
+.fx-clock.urgent .ring-left { stroke: #C72E2E; }
+.fx-clock.urgent .fx-ring { animation: ring-urgent 1s ease-in-out infinite; }
+@keyframes ring-urgent { 50% { transform: rotate(-90deg) scale(1.06); } }
+
+/* ---- steal ---- */
+.fx-swap { display: block; width: 100%; height: 100%; overflow: visible; }
+.swap-box { animation: rig-sniff 2.6s ease-in-out infinite; }
+.swap-box.second { animation-delay: -1.3s; }
+.fx-paused .swap-box { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .swap-box { animation: none; } }
+
+/* ---- trade and share ---- */
+.trade-hand { animation: trade-reach 4s ease-in-out infinite; }
+.trade-sweet { animation: trade-pass 4s ease-in-out infinite; }
+.trade-heart { animation: trade-float 3s ease-in-out infinite; }
+.trade-heart.h2 { animation-delay: -1s; }
+.trade-heart.h3 { animation-delay: -2s; }
+@keyframes trade-reach { 50% { transform: translateX(10px); } }
+@keyframes trade-pass { 0%, 100% { transform: translateX(-18px); } 50% { transform: translateX(18px); } }
+@keyframes trade-float { 50% { transform: translateY(-12px); } }
+
+/* ---- paused and reduced motion ---- */
+.fx-paused [data-pose] *, .fx-paused .fx-gift *, .fx-paused .fx-candy, .fx-paused .fx-trade *,
+.fx-paused .fx-ring { animation-play-state: paused !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-rig *, .fx-gift *, .fx-candy, .fx-trade *, .fx-ring, .jar-fill, .ring-left {
+    animation: none !important; transition: none !important;
+  }
+  [data-pose="gavel"] .rig-arm-right { transform: rotate(66deg); }
+  [data-pose="gavel"] .rig-impact { opacity: 1; }
+  .fx-reveal .gift-lid { transform: translate(135px, -75px) rotate(48deg); }
+  .fx-reveal .gift-prize { opacity: 1; }
+  .fx-particles { display: none; }
+}
+
+/* ---- the dogs (dogs.js) ---- */
+.dog { position: absolute; z-index: 1; pointer-events: none; will-change: transform; }
+.dog-face, .dog-bounce { position: absolute; inset: 0; }
+.dog.right .dog-face { transform: scaleX(-1); }   /* they are drawn facing left */
+.dog-bounce > img { width: 100%; height: 100%; object-fit: contain; }
+.dog-walk { position: absolute; left: 0; bottom: 0; height: 100%; overflow: visible; opacity: 0; }
+.dog.walking img { opacity: 0; }
+.dog.walking .dog-walk { opacity: 1; }
+/* The cards, the clue and the panels stay in front of a passing dog. */
+.stage .item-card, .stage .bid-box, .stage .lot-clue, .stage .clock-box, .stage .winners, .stage .pot-box { z-index: 2; }
+.stage .badge { z-index: 3; }
+.stage .lot-clue:not(:empty) { left: calc(960 * var(--u)); width: max-content; max-width: calc(760 * var(--u)); transform: translateX(-50%); background: var(--plum); padding: 0 calc(14 * var(--u)); }
+.stage.dogs-live .rig-dog { display: none; }
+
+.dog-bounce { animation: dog-sniff 5s ease-in-out infinite; }
+#dog-loulou .dog-bounce { animation-delay: -2.2s; }
+[data-scene="sold"] .dog:not(.walking) .dog-bounce, [data-scene="payout"] .dog:not(.walking) .dog-bounce { animation: dog-hop .6s ease-in-out .7s 4; }
+.dog.walking .dog-bounce { animation: dog-step .3s ease-in-out infinite; }
+.dog.walking .leg { animation: dog-leg .6s linear infinite; }
+.dog.walking .leg.b { animation-delay: -.3s; }
+.dog.walking .tail { animation: dog-wag .34s ease-in-out infinite alternate; }
+.dog.walking .ear { animation: dog-ear .3s ease-in-out infinite alternate; }
+.dog.walking .head { animation: dog-step .3s ease-in-out -.07s infinite; }
+.dog.trotting .dog-bounce { animation: dog-trot .21s ease-in-out infinite; }
+.dog.trotting .leg { animation-duration: .42s; }
+.dog.trotting .leg.b { animation-delay: -.21s; }
+@keyframes dog-leg {
+  0% { transform: translateY(0) rotate(19deg); } 50% { transform: translateY(0) rotate(-19deg); }
+  75% { transform: translateY(-7%) rotate(0deg); } 100% { transform: translateY(0) rotate(19deg); }
+}
+@keyframes dog-step { 50% { transform: translateY(-3px); } }
+@keyframes dog-trot { 50% { transform: translateY(-9%); } }
+@keyframes dog-hop { 50% { transform: translateY(-14%); } }
+@keyframes dog-sniff { 80%, 100% { transform: translateY(0); } 90% { transform: translateY(-4%); } }
+@keyframes dog-wag { from { transform: rotate(-13deg); } to { transform: rotate(13deg); } }
+@keyframes dog-ear { from { transform: rotate(-3deg); } to { transform: rotate(8deg); } }
+.fx-paused .dog * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .dog * { animation: none !important; } }
