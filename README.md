@@ -16,7 +16,7 @@ cd pedro-auction
 make up
 ```
 
-The first build took under three minutes here. It prints two links: open the TV link on the big screen and the host link on this Mac. The auction is saved in `data/`; `Ctrl+C` stops it and `make up` goes on where it was. `make up NEW=1` starts over and keeps the old one.
+The first build took under three minutes here. It prints two links for this Mac: the TV page, for a big screen connected to it, and the host page. The auction is saved in `data/`; `Ctrl+C` stops it and `make up` goes on where it was. `make up NEW=1` starts over and keeps the old one.
 
 To run it from a phone on the same Wi-Fi:
 
@@ -40,7 +40,7 @@ make speech-model
 make up
 ```
 
-`make speech-model` downloads the model and checks it. `make up` then starts the speech server and stops it at the end. Turn the microphone on from the host page **on the Mac**: browsers do not allow it on the phone's plain HTTP link.
+`make speech-model` downloads the model and checks it. `make up` then starts the speech server and stops it at the end. Then turn the microphone on with the button on the TV page, on the Mac. The Mac does the listening, not the phone.
 
 For the auctioneer's calls, make the clips once. This needs [Go](https://go.dev/dl/) 1.27 and plays nothing:
 
@@ -82,7 +82,7 @@ If the model or Kei is missing or down, the auction runs without jokes and Ask P
 
 ## Pi and the sandbox
 
-Ask Pedro is [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent), pinned, inside the same container. There is nothing more to connect: with a model, `make up` starts it. Hold **Ask Pedro** on the host page or type, for example "Nora forty five" or "who won item four?".
+Ask Pedro is [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent), pinned, inside the same container. There is nothing more to connect: with a model, `make up` starts it. Tap **Ask Pedro** on the host page and speak to the Mac, or type. For example: "Nora forty five" or "who won item four?" With the microphone on, saying "Pedro" works too.
 
 Pi has only the auction's tools: no shell, files or web. The app's own rules check every action, and anything that moves money, such as a sale, waits for the host's **Yes**.
 
@@ -102,8 +102,8 @@ To run without a container you need Go, Node 22 and `make pi-install`. `make pra
 
 ```mermaid
 flowchart LR
-  TV["TV page"]
-  Phone["Host's phone or Mac<br/>(buttons, microphone on the Mac)"]
+  TV["TV page on the Mac<br/>(microphone)"]
+  Phone["Host page<br/>phone or Mac"]
   subgraph Mac["Your Mac"]
     Speech["Speech server<br/>LFM3-Audio-2B, llama.cpp"]
     Data[("data/<br/>auction log, host key")]
@@ -115,7 +115,7 @@ flowchart LR
   end
   Model["Qwen server<br/>this Mac or another machine"]
   Kei["Kei<br/>model profile"]
-  App -->|live view| TV
+  App <-->|"live view, short clips"| TV
   Phone <-->|host key| App
   App <-->|"clips and text"| Speech
   App --- Data
@@ -133,7 +133,7 @@ flowchart LR
 
 **Tell people when the microphone is on, above all children and their parents.** The game is made for a room with names, voices and money in it, even if the money is pretend.
 
-- **Microphone.** The host page on the Mac sends short clips to the app, which passes them to the speech server. The app accepts only a speech server on this Mac, or the container's own name for this Mac when `make up` sets it. Clips stay in memory and are never saved.
+- **Microphone.** The TV page on the Mac sends short clips to the app, which passes them to the speech server. The app accepts only a speech server on this Mac, or the container's own name for this Mac when `make up` sets it. Clips stay in memory and are never saved.
 - **What is saved.** Everything is in `data/` and stays until you delete it:
   - `party.jsonl` and the `party-*.csv` reports: names and how they sound, prizes, bids, winners and balances. Old auctions are kept as backups.
   - `mic.log`: for each clip, the time, length, how long it took, and the players heard. No audio and no other words.
@@ -143,7 +143,7 @@ flowchart LR
 - **What the model gets.** Jokes: the public name, clue and state of the item, never a wrapped surprise or a player. Ask Pedro, by button, typing or by calling "Pedro" with the microphone on: your words as text, the player names and how they sound, the current item and bid, and past winners and prices. Balances go too when the question needs them. No audio.
 - **If the model is on another machine,** all of that text goes there, and over plain HTTP anyone on the way can read it. With the model on this Mac, or no model, it stays here.
 - **Kei,** only if you give a credential: `kei-proxy` signs in to Kei with it at start, registers this installation the first time, and reads the profile. The app gives it no names, bids or audio.
-- **The phone link** is plain HTTP on your network with a key in it. **Anyone with the link controls the auction.** The phone stays signed in for 7 days. The TV page needs no key, so with `PHONE=1` anyone on the network can watch it.
+- **The links** that `make up` prints for the phone, the host page and the TV hold a key. The phone's is plain HTTP on your network. **Anyone with one of these links controls the auction.** A browser stays signed in for 7 days. Watching the TV page needs no key, so with `PHONE=1` anyone on the network can watch it.
 - **The container** keeps Pi and the app away from the rest of your files. It does not limit the network, and it does not protect `data/`, which it needs.
 - **Downloads.** The first build and `make speech-model` fetch files from Docker Hub, Debian, npm, Haikei and Hugging Face.
 

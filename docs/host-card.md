@@ -2,9 +2,9 @@
 
 **Before people arrive**
 
-1. Plug the Mac in. Open the TV link on the big screen and tap **Tap for sound**.
+1. Plug the Mac in. Open the TV link on the Mac, shown on the big screen, and tap **Tap for sound**.
 2. Open the phone link on your phone. Keep it to yourself: it controls the auction.
-3. If you turn the microphone on, tell everyone in the room.
+3. The microphone button is on the TV page. If you turn it on, tell everyone in the room.
 
 **Each item**
 

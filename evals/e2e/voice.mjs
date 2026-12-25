@@ -8,7 +8,7 @@ export async function voice() {
     next = command('Next');
   await p.start();
   const { phone, tv } = p;
-  const ben = 'Samantha-bare-Ben',
+  const tessa = 'Samantha-bare-Tessa',
     marcus = 'Daniel-bare-Marcus',
     stella = 'Samantha-bare-Stella';
   await check('A Spoken start', async () => {
@@ -23,7 +23,7 @@ export async function voice() {
     await speak(tv, [start]);
     await phone.wait('state.lot?.number===1');
   });
-  for (const [clip, id, price] of [[ben, 'ben', 20], [marcus, 'marcus', 25]]) {
+  for (const [clip, id, price] of [[tessa, 'tessa', 20], [marcus, 'marcus', 25]]) {
     await check('A Voice bid ' + id, async () => {
       await speak(tv, [clip]);
       await phone.wait('state.high_bidder==="' + id + '" && state.high_bid===' + price);
@@ -32,9 +32,9 @@ export async function voice() {
   await check('A Leader repeat and tie', async () => {
     await speak(tv, [marcus]);
     await tv.wait("document.body.innerText.includes('Heard Marcus')");
-    await speak(tv, [ben, marcus]);
+    await speak(tv, [tessa, marcus]);
     await phone.wait(
-      "heard?.players.includes('ben') && heard.players.includes('marcus') && document.querySelectorAll('.accept-btn').length===2"
+      "heard?.players.includes('tessa') && heard.players.includes('marcus') && document.querySelectorAll('.accept-btn').length===2"
     );
     assert.equal((await p.sync()).high_bid, 25);
   });
@@ -55,7 +55,7 @@ export async function voice() {
       'bid must straddle zero'
     );
     await phone.wait('state.completed===1', 18000);
-    await speak(tv, [ben], Date.now() + 50);
+    await speak(tv, [tessa], Date.now() + 50);
     await sleep(1800);
     const s = await p.sync();
     assert.deepEqual([s.winners[0].player, s.winners[0].price, s.phase], ['stella', 30, 'ready']);
@@ -64,8 +64,8 @@ export async function voice() {
     await tv.wait("document.body.innerText.includes('Say start')", 12000);
     await speak(tv, [next]);
     await phone.wait('state.lot?.number===2');
-    await speak(tv, [ben]);
-    await phone.wait("state.high_bidder==='ben'");
+    await speak(tv, [tessa]);
+    await phone.wait("state.high_bidder==='tessa'");
     await phone.tap('#call-undo');
     await phone.wait('state.paused && !state.high_bidder');
     await phone.tap('#call-pause');
@@ -85,10 +85,10 @@ export async function voice() {
     assert.ok(await tv.evaluate('played.length>1 && captures.every(c=>!c.echo)'));
     const events = p.events();
     assert.deepEqual(events.filter(e => e.type === 'bid' && e.voice).map(e => e.player), [
-      'ben',
+      'tessa',
       'marcus',
       'stella',
-      'ben'
+      'tessa'
     ]);
     assert.equal(events.filter(e => e.type === 'start' && e.voice).length, 2);
     assert.equal(events.filter(e => e.type === 'bid').length, 5);
