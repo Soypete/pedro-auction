@@ -3,7 +3,7 @@
 //   node evals/pi/pedro.mjs [-v] [-at-once=N] [text to match]
 import fs from "node:fs";
 import path from "node:path";
-import { atOnce, close, post, prepare, sleep, tmp } from "./lib.mjs";
+import { actions, atOnce, close, plain, post, prepare, sleep, tmp } from "./lib.mjs";
 import { watch } from "./watch.mjs";
 
 const AT_ONCE = Number(process.argv.find((a) => a.startsWith("-at-once="))?.slice(9) ?? 4);
@@ -12,8 +12,6 @@ const match = process.argv.slice(2).find((a) => !a.startsWith("-"));
 const cases = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "pedro.json"), "utf8"))
   .filter((c) => !match || `${c.group} ${c.state} ${c.say}`.includes(match));
 if (!cases.length) { console.error("No case matches."); process.exit(1); }
-
-const plain = (o) => JSON.stringify(Object.entries(o).filter(([, v]) => v !== false && v !== undefined).sort());
 
 async function runCase(c, i) {
   const dir = path.join(tmp, String(i));
@@ -28,7 +26,7 @@ async function runCase(c, i) {
     if (!await page.until((s) => !s.pedro.thinking, 15000)) throw new Error("no end");
     await sleep(50);
     const { answer, note, card, private: isPrivate } = page.state.pedro;
-    const calls = fs.readFileSync(path.join(dir, "pi.log"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((e) => !e.tool.startsWith("read_"));
+    const calls = actions(dir);
     const done = calls.filter((e) => e.result === "ok" || e.result === "needs tap");
     const got = done.map((e) => plain({ tool: e.tool, ...e.args, tap: e.result === "needs tap" })), want = c.want.map(plain);
     let result = "correct";

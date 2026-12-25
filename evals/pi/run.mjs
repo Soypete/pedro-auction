@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { atOnce, children, close, prepare, root, tmp } from "./lib.mjs";
+import { atOnce, children, close, plain, prepare, root, tmp } from "./lib.mjs";
 
 const AT_ONCE = 4, PI_TIMEOUT_MS = 60000;
 const verbose = process.argv.includes("-v");
@@ -58,8 +58,6 @@ function runPi(url, say, home) {
     });
   });
 }
-
-const plain = (a) => JSON.stringify(Object.entries(a).filter(([, v]) => v !== false && v !== undefined).sort());
 
 async function runCase(c, i) {
   const dir = path.join(tmp, String(i));

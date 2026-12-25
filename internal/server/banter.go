@@ -28,11 +28,7 @@ func (a *Auction) EnableBanter(ctx context.Context, model banter.Model) {
 	if model.URL == "" || a.voiceDir == "" || a.tts == nil {
 		return
 	}
-	var names []string
-	for _, p := range a.state.Players {
-		names = append(names, p.Name)
-	}
-	pool := banter.New(ctx, banter.Config{Source: model, Timeout: banter.ModelTimeout, PlayerNames: names,
+	pool := banter.New(ctx, banter.Config{Source: model, Timeout: banter.ModelTimeout, PlayerNames: a.playerNames(),
 		Cache: voice.Cache{Dir: a.voiceDir, Generator: a.tts}})
 	a.live = commentary{pool: pool, on: true, last: a.now(), played: make(map[int]int)}
 	a.updateBanter()
@@ -68,16 +64,8 @@ func (a *Auction) updateBanter() {
 		return
 	}
 	s := &a.state
-	sold := make(map[int]bool)
-	for _, w := range s.Winners {
-		sold[w.Lot] = true
-	}
-	var secrets []string
 	var current, next banter.PublicState
 	for _, p := range s.Prizes {
-		if p.Wrapped && !sold[p.Lot] {
-			secrets = append(secrets, p.SecretContents)
-		}
 		public := banter.PublicState{LotNumber: p.Lot, LotName: p.Name, Wrapped: p.Wrapped, Clue: p.Clue, Phase: s.Phase}
 		if p.Lot == s.CurrentLot {
 			current = public
@@ -87,7 +75,7 @@ func (a *Auction) updateBanter() {
 			next = public
 		}
 	}
-	b.pool.Update(current, next, secrets)
+	b.pool.Update(current, next, a.unsoldSecrets())
 }
 
 func (a *Auction) tryBanter(now int64) {

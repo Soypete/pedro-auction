@@ -37,6 +37,10 @@ for (const f of ["LFM3-Audio-2B-Q4_K_M.gguf", "mmproj-LFM3-Audio-2B-Q8_0.gguf"])
 const binary = path.join(tmp, "auction");
 execFileSync("go", ["build", "-o", binary, "."], { cwd: root, stdio: "inherit" });
 
+// plain makes two actions easy to compare: false and missing are the same.
+export const plain = (a) => JSON.stringify(Object.entries(a).filter(([, v]) => v !== false && v !== undefined).sort());
+// actions lists what Pi did, from its log, without the reads.
+export const actions = (dir) => fs.readFileSync(path.join(dir, "pi.log"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((e) => !e.tool.startsWith("read_"));
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const freePort = () => new Promise((resolve) => {
   const s = net.createServer().listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => resolve(port)); });

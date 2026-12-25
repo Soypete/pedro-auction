@@ -114,7 +114,7 @@ func (a *Auction) micRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	page := r.Header.Get("X-Mic-Page")
 	if page == "" || len(page) > 64 {
-		// Legacy clients gate their worklet immediately on Retry-After.
+		// The page stops its microphone at once on Retry-After.
 		w.Header().Set("Retry-After", "5")
 		http.Error(w, "Reload the TV page", http.StatusGone)
 		return

@@ -3,10 +3,9 @@
 // middle and the bid panel, and never covers them.
 
 var DEMO = /[?&]demo=1/.test(location.search);
-var PREVIEW = /[?&]preview=1/.test(location.search); // driven by fx/preview.html
 
 var SOLD_MS = 3500;
-var OPENING_BID = 20;   // fallback for previews
+var OPENING_BID = 20;   // fallback for the demo
 var STEAL_MS = 5000;    // longer: there are two names and a sum to read
 
 var state = null;
@@ -250,12 +249,4 @@ function connect() {
 setInterval(renderClock, 250);
 if (document.fonts) document.fonts.ready.then(render); // text is fitted to the real font
 window.addEventListener('resize', render);
-if (PREVIEW) {
-  window.addEventListener('message', function (e) {
-    if (e.source !== window.parent || !e.data) return;
-    if (e.data.state) window.auctionApplyState(e.data.state);
-    if ('talk' in e.data && window.fx) window.fx.talk(e.data.talk);
-  });
-} else if (!DEMO) {
-  connect();
-}
+if (!DEMO) connect();

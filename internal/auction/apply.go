@@ -117,7 +117,6 @@ func Apply(s State, ev Event) State {
 		next = s.undo.clone()
 		next.Manual = s.Manual
 		next.Muted = s.Muted // the sound switch is not part of the auction
-		next.Suggestion = s.Suggestion
 		if next.clockLive() {
 			// Measure what was left when the undone event happened.
 			next.reopen(s.undoneAtMS)

@@ -11,47 +11,19 @@
 
 :root{
 /* Palette */
---plum:#6F2D5F;--cyan:#00CFFF;--teal:#00C89A;--sky:#26ABE7;--magenta:#B2499A;--pine:#24635E;--danger:#C72E2E;--outline:#000000;
+--plum:#6F2D5F;--cyan:#00CFFF;--teal:#00C89A;--sky:#26ABE7;--magenta:#B2499A;--danger:#C72E2E;--outline:#000000;
 /* Pedro */
---pedro-orange:#F18D2B;--pedro-peach:#F2C99D;
+--pedro-orange:#F18D2B;
 /* Ink */
 --ink:#1B0B17;--ink-muted:#5B5160;
 /* Surface */
 --surface:#FBF8FB;--surface-raised:#FFFFFF;
 /* On */
 --on-fill:#000000;--on-plum:#FFFFFF;
-/* Banner gradient — banners and hero art only */
---grad-banner:linear-gradient(180deg,#AF4B9B 0%,#7C6FB7 45%,#30A4E1 85%); /* @kind color */
-/* Semantic aliases */
---text-body-color:var(--ink);--text-muted-color:var(--ink-muted);--link:var(--magenta);--link-hover:var(--plum);
---surface-card:var(--surface-raised);--surface-page:var(--surface);--surface-code:#1B0B17;
---accent:var(--plum);--accent-fg:var(--on-plum);--highlight:var(--cyan);
-/* Diagram roles */
---role-system:var(--plum);--role-source:var(--sky);--role-model:var(--pedro-orange);--role-ok:var(--teal);--role-neutral:var(--surface-raised);--role-denied:var(--danger);--role-focus:var(--cyan);
-}
-[data-theme="dark"]{
---magenta:#E58FD1;--danger:#FF7A7A;--ink:#F2E8F0;--ink-muted:#B7A9B4;--surface:#1B0B17;--surface-raised:#2A1624;
---surface-code:#120710;
-}
-:root{
+--surface-code:#1B0B17;
 --font-display:'Fredoka',ui-rounded,system-ui,sans-serif;
 --font-text:'Atkinson Hyperlegible',system-ui,sans-serif;
 --font-mono:'JetBrains Mono',ui-monospace,monospace;
---fs-display-xl:64px;--fs-display-l:40px;--fs-heading:28px;--fs-subhead:20px;--fs-body:18px;--fs-caption:14px;--fs-code:15px;--fs-diagram-label:18px;
---display-xl:700 64px/1.02 var(--font-display); /* @kind font */
---display-l:700 40px/1.08 var(--font-display); /* @kind font */
---heading:600 28px/1.2 var(--font-display); /* @kind font */
---subhead:700 20px/1.35 var(--font-text); /* @kind font */
---body:400 18px/1.6 var(--font-text); /* @kind font */
---caption:400 14px/1.45 var(--font-text); /* @kind font */
---code:400 15px/1.6 var(--font-mono); /* @kind font */
---diagram-label:600 18px/1.25 var(--font-mono); /* @kind font */
---measure:65ch; /* @kind spacing */
-}
-:root{
---space-1:4px;--space-2:8px;--space-3:16px;--space-4:24px;--space-5:48px;
 --radius-sm:6px;--radius-md:14px;--radius-full:9999px;
 --shadow-offset:6px 6px 0 0 #000000;
---stroke-outline:3px; /* @kind spacing */
---stroke-hairline:1px; /* @kind spacing */
 }

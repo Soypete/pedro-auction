@@ -59,14 +59,9 @@ func readLots(src io.Reader) ([]voice.Lot, error) {
 }
 
 func readNames(path string) ([]string, error) {
-	f, err := os.Open(path)
+	guests, err := auction.LoadGuestsFile(path)
 	if err != nil {
 		return nil, err
-	}
-	defer f.Close()
-	guests, err := auction.LoadGuests(f)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	var names []string
 	for _, g := range guests {

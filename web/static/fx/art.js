@@ -253,6 +253,6 @@
   }
 
   root.fxArt = {
-    candyKind: candyKind, candy: candy, isNumbered: isNumbered, numbered: numbered, gift: gift, jar: jar, swap: swap, setJarLevel: setJarLevel, trade: trade
+    candy: candy, isNumbered: isNumbered, numbered: numbered, gift: gift, jar: jar, swap: swap, setJarLevel: setJarLevel, trade: trade
   };
 })(window);

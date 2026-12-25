@@ -3,6 +3,7 @@ package server
 import (
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/Soypete/pedro-auction/internal/auction"
@@ -46,16 +47,25 @@ func speakable(line string) bool {
 // sees them, so this only stops a lucky guess.
 func (a *Auction) tellsSecret(line string) bool {
 	line = strings.ToLower(line)
+	return slices.ContainsFunc(a.unsoldSecrets(), func(secret string) bool {
+		secret = strings.ToLower(strings.TrimSpace(secret))
+		return secret != "" && strings.Contains(line, secret)
+	})
+}
+
+// unsoldSecrets lists what is in the wrapped items that are not sold yet.
+func (a *Auction) unsoldSecrets() []string {
 	sold := map[int]bool{}
 	for _, w := range a.state.Winners {
 		sold[w.Lot] = true
 	}
+	var secrets []string
 	for _, p := range a.state.Prizes {
-		if secret := strings.ToLower(strings.TrimSpace(p.SecretContents)); p.Wrapped && !sold[p.Lot] && secret != "" && strings.Contains(line, secret) {
-			return true
+		if p.Wrapped && !sold[p.Lot] {
+			secrets = append(secrets, p.SecretContents)
 		}
 	}
-	return false
+	return secrets
 }
 
 // prepareSpeech makes the clip in the background. The caller holds mu.

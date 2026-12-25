@@ -40,7 +40,7 @@ test: ## Unit and script tests; no model needed
 	go test -race ./...
 	./scripts/party_test.sh
 	./scripts/container_test.sh
-	node --test pi/pi.test.mjs scripts/mic_test.js
+	node --test pi/pi.test.mjs scripts/mic_test.js web/playback.test.cjs
 mic-clips: ## Record computer voices to files, for e2e and evals/mic
 	@./scripts/mic-clips.sh
 e2e: ## Whole parties in a muted Chrome; needs the speech server and a model

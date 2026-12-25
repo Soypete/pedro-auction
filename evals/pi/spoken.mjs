@@ -3,7 +3,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { close, post, prepare, tmp } from "./lib.mjs";
+import { actions, close, post, prepare, sleep, tmp } from "./lib.mjs";
 import { watch } from "./watch.mjs";
 
 const SILENCE_MS = 460; // the page waits this long to know that a phrase is over
@@ -16,7 +16,7 @@ const app = await prepare(dir, "ready", ["-pi", "-stt-url", process.env.STT_URL 
 const page = watch(app.base);
 await page.until((s) => s.pedro?.ready);
 const mic = (query, body) => fetch(`${app.base}/api/mic${query}`, { method: "POST", headers: { "Content-Type": "audio/wav", "X-Mic-Page": "eval" }, body });
-const calls = () => fs.readFileSync(path.join(dir, "pi.log"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((e) => !e.tool.startsWith("read_"));
+const calls = () => actions(dir);
 await mic("?state=claim");
 const times = [];
 let right = 0;
@@ -32,11 +32,11 @@ for (const [i, [text, tool]] of requests.entries()) {
   const before = calls().length;
   const open = await post(app.base, "/api/host/ask", { listen: true });
   if (!open.ok) { console.log(`not open: ${open.message}`); continue; }
-  await new Promise((r) => setTimeout(r, pcm.length / 32)); // the time it takes to say it
+  await sleep(pcm.length / 32); // the time it takes to say it
   const spoken = Date.now();
   await mic("?pedro=1", Buffer.concat([head, pcm]));
   await page.until((s) => s.pedro.heard && !s.pedro.thinking && !s.pedro.listening, 14000);
-  await new Promise((r) => setTimeout(r, 50));
+  await sleep(50);
   const made = calls().slice(before), ms = made[0] && new Date(made[0].time).getTime() + made[0].ms - spoken + SILENCE_MS;
   const good = made.length === 1 && made[0].tool === tool && ["ok", "needs tap"].includes(made[0].result);
   if (good) { right++; times.push(ms); }

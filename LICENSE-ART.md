@@ -14,7 +14,6 @@ It covers these pictures:
 
 It also covers the drawings of those characters inside these code files. The rest of each file is MIT:
 
-- `web/static/fx/auctioneer.js` (SoyPete)
 - `web/static/fx/pedrobot.js` (Pedro's gavel arm and SoyPete's hat)
 - `web/static/fx/dogs.js` (the walking dogs)
 

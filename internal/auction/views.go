@@ -35,14 +35,13 @@ type Host struct {
 	StealNext bool          `json:"steal_next"`
 	Stealable []StealOption `json:"stealable"`
 	Room
-	Players    []HostPlayer `json:"players"`
-	Bank       int          `json:"bank"`
-	MinBid     int          `json:"min_bid"`
-	Shortfall  int          `json:"shortfall"`
-	NoPrize    []string     `json:"no_prize"`
-	CanUndo    bool         `json:"can_undo"`
-	Upcoming   []int        `json:"upcoming"`
-	Suggestion *Suggestion  `json:"suggestion"`
+	Players   []HostPlayer `json:"players"`
+	Bank      int          `json:"bank"`
+	MinBid    int          `json:"min_bid"`
+	Shortfall int          `json:"shortfall"`
+	NoPrize   []string     `json:"no_prize"`
+	CanUndo   bool         `json:"can_undo"`
+	Upcoming  []int        `json:"upcoming"`
 }
 
 // HostPlayer is one player button. Prizes is how many lots the player has won.
@@ -90,14 +89,13 @@ func RoomView(s State, nowMS int64) Room {
 func HostView(s State, nowMS int64) Host {
 	h := Host{
 		StealNext: s.nextSteal() != 0, Stealable: []StealOption{},
-		Room:       RoomView(s, nowMS),
-		Players:    make([]HostPlayer, 0, len(s.Players)),
-		Bank:       s.Bank,
-		MinBid:     s.minBid(),
-		NoPrize:    s.noPrize(),
-		CanUndo:    s.undo != nil,
-		Upcoming:   slices.Concat([]int{}, s.Queue),
-		Suggestion: s.Suggestion,
+		Room:     RoomView(s, nowMS),
+		Players:  make([]HostPlayer, 0, len(s.Players)),
+		Bank:     s.Bank,
+		MinBid:   s.minBid(),
+		NoPrize:  s.noPrize(),
+		CanUndo:  s.undo != nil,
+		Upcoming: slices.Concat([]int{}, s.Queue),
 	}
 	for _, p := range s.Players {
 		h.Players = append(h.Players, HostPlayer{ID: p.ID, Name: p.Name, SoundsLike: p.SoundsLike, Balance: p.Balance, Prizes: s.prizesWon(p.ID)})

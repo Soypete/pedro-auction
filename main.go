@@ -163,10 +163,9 @@ func run(o options) error {
 	} else {
 		fmt.Printf("RESUMED auction from %s (%d events)\n", o.log, len(history))
 	}
-	switch {
-	case len(published) > 0:
+	if len(published) > 0 {
 		printPublishedLinks(os.Stdout, key, published)
-	default:
+	} else {
 		fmt.Printf("  Host: http://127.0.0.1:%d/host\n  TV:   http://127.0.0.1:%d/room\n", port, port)
 	}
 	if o.phone && len(published) == 0 {
@@ -210,16 +209,11 @@ func loadSetup(o options) (server.Setup, error) {
 }
 
 func loadPlayers(path string) ([]auction.Guest, error) {
-	f, err := os.Open(path)
+	guests, err := auction.LoadGuestsFile(path)
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
-	guests, err := auction.LoadGuests(f)
-	if err == nil {
-		err = server.CheckNames(guests)
-	}
-	if err != nil {
+	if err := server.CheckNames(guests); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	return guests, nil

@@ -89,12 +89,6 @@ input { -webkit-user-select: text; user-select: text; }
 }
 #custom-amount { width: 130px; }
 #custom-amount:disabled { border-color: #b9aebb; }
-.suggestion {
-  margin-left: auto; min-height: 44px; padding: 6px 12px;
-  background: var(--sky); color: var(--on-fill);
-  border: 3px dashed var(--outline); border-radius: var(--radius-md);
-  font-size: 16px; cursor: pointer;
-}
 
 .accept { display: flex; gap: 8px; padding: 4px 16px; }
 .accept:empty, .accept.waiting { display: none; }

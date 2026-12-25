@@ -46,7 +46,7 @@
     L.phase = 'ready'; L.paused = false; L.muted = false;
     L.deadline = 0; L.remaining = 0;
     L.payout = null; L.shortfall = 0; L.no_prize = [];
-    L.can_undo = false; L.upcoming = []; L.suggestion = null;
+    L.can_undo = false; L.upcoming = [];
   }
   function lot(n) { var r = LOTS[n - 1]; return { number: r[0], name: r[1], wrapped: r[2], clue: r[3], contents: r[4] }; }
   function setLot(n) { var r = lot(n); L.lot = { number: r.number, name: r.name, wrapped: r.wrapped, clue: r.clue }; }
@@ -81,7 +81,7 @@
       payout: L.payout, winners: L.winners.slice(),
       players: players, bank: L.bank, shortfall: L.shortfall,
       no_prize: L.no_prize.slice(), can_undo: L.can_undo,
-      upcoming: L.upcoming.slice(), suggestion: L.suggestion
+      upcoming: L.upcoming.slice()
     };
   }
   function roomState(h) {
@@ -155,8 +155,8 @@
   step(3000, 'payout-10-each', function () { L.phase = 'payout'; L.payout = { per_person: 10, total: 290, carry: 80 }; });
   step(2500, 'making-change', function () { L.phase = 'making_change'; payAll(10); });
   step(2000, 'ready-lot11', function () { L.phase = 'ready'; L.payout = null; setLot(11); L.upcoming = upcoming(11); });
-  step(1500, 'bidding-lot11-mic-suggestion', function () { L.phase = 'bidding'; clock(30); L.suggestion = { amount: 80, text: 'Mic heard: "eighty"', at_ms: Date.now() }; });
-  step(1500, 'bid-matilda-30', function () { bid(30, 'Matilda'); clock(10); L.suggestion = null; });
+  step(1500, 'bidding-lot11', function () { L.phase = 'bidding'; clock(30); });
+  step(1500, 'bid-matilda-30', function () { bid(30, 'Matilda'); clock(10); });
   step(1500, 'bid-jasper-40', function () { bid(40, 'Jasper'); clock(10); });
   step(3000, 'settling-over-balance', function () { L.phase = 'settling'; bid(80, 'Matilda'); L.shortfall = 25; maybeShowOverBalance(); });
   step(2500, 'transfer-ben-25', function () { L.players.ben.balance -= 25; L.players.matilda.balance += 25; L.shortfall = 0; });

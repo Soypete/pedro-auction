@@ -1,7 +1,6 @@
 'use strict';
 // The auctioneer: full-body PedroBot at the podium, in SoyPete's straw boater,
-// with a gavel. Same slot, same function name and same [data-pose] groups as
-// auctioneer.js (SoyPete, kept unused: load that file instead to go back).
+// with a gavel. fx.css poses the groups through [data-pose] on the slot.
 //
 // Pedro himself is one cell of brand/pedro-sheet.webp (406 x 416). The gavel arm
 // is drawn over it as its own layer so it can swing; the sprite's arm on that
@@ -13,7 +12,6 @@
 
   function path(d, fill, extra) { return '<path d="' + d + '" fill="' + (fill || 'none') + '"' + (extra || '') + '/>'; }
   function group(cls, body, extra) { return '<g class="' + cls + '"' + (extra || '') + '>' + body + '</g>'; }
-  var BARE = ' stroke="none"';
 
   // SoyPete's straw boater; pedro.js places it on the head (brim centre 520,196).
   function boater() {

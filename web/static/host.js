@@ -226,14 +226,6 @@ function render() {
   $('pending-amount').textContent = money(pending);
   renderClock();
 
-  var sug = $('suggestion');
-  if (s.suggestion && canBid()) {
-    sug.textContent = '\u{1F3A4} ' + money(s.suggestion.amount) + ' - ' + (s.suggestion.text || 'mic suggestion') + ' (tap to fill)';
-    sug.classList.remove('hidden');
-  } else {
-    sug.classList.add('hidden');
-  }
-
   (s.players || []).forEach(function (p) {
     var el = playerEls[p.id];
     if (!el) return;
@@ -330,15 +322,12 @@ $('custom-amount').addEventListener('keydown', function (e) {
 var phone = matchMedia('(max-width: 600px)');
 function placeCustomAmount() {
   if (phone.matches) $('more').appendChild($('custom-amount'));
-  else $('suggestion').before($('custom-amount'));
+  else document.querySelector('.bidbar').appendChild($('custom-amount'));
 }
 phone.addEventListener('change', placeCustomAmount);
 placeCustomAmount();
 document.addEventListener('dblclick', function (e) { e.preventDefault(); });
 
-$('suggestion').addEventListener('click', function () {
-  if (state && state.suggestion) { pending = state.suggestion.amount; render(); }
-});
 $('btn-allow').addEventListener('click', function () {
   var ob = overBalance;
   overBalance = null;

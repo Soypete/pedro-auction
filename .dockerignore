@@ -10,3 +10,7 @@ pi/node_modules
 !scripts/container-start.sh
 !players.csv
 !prizes.csv
+**/*_test.go
+**/testdata
+web/*.test.cjs
+pi/*.test.mjs

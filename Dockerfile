@@ -37,11 +37,11 @@ RUN apt-get update \
       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 COPY --from=kei /out/kei-proxy /usr/local/bin/kei-proxy
 WORKDIR /app
-COPY --from=app /out/candy-auctioneer ./
 COPY --from=pi /pi/node_modules ./pi/node_modules
 COPY pi/*.ts pi/*.md pi/tools.json pi/package.json ./pi/
 COPY scripts/pi.sh scripts/container-start.sh ./scripts/
 COPY players.csv prizes.csv ./
+COPY --from=app /out/candy-auctioneer ./
 RUN mkdir -p data cache/voice && chown 1000:1000 data cache/voice
 USER 1000:1000
 ENV HOME=/tmp AUCTION_PI_HOME=/tmp/pi

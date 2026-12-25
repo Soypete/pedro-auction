@@ -5,14 +5,8 @@
 
 /* ---- auctioneer poses ---- */
 .rig-all { animation: rig-bob 3s ease-in-out infinite; }
-.rig-arm-left, .rig-arm-right, .rig-head { transition: transform .28s cubic-bezier(.3, 1.4, .5, 1); }
-.rig-arm-left { transform-origin: 370px 930px; }
+.rig-arm-right { transition: transform .28s cubic-bezier(.3, 1.4, .5, 1); }
 .rig-arm-right { transform-origin: 790px 895px; }
-.rig-head { transform-origin: 600px 790px; }
-.rig-brows { transition: transform .2s; }
-.rig-lids { opacity: 0; animation: rig-blink 4.6s infinite; }
-.rig-mouth > g { opacity: 0; }
-.rig-mouth .m-open { opacity: 1; }
 .rig-impact { opacity: 0; }
 
 /* the dogs: a little wiggle, a hop on SOLD and at payout */
@@ -25,53 +19,24 @@
 
 /* bid: point the gavel out at the crowd */
 [data-pose="point"] .rig-arm-right { transform: rotate(34deg) scale(1.1); }
-[data-pose="point"] .rig-head { transform: rotate(4deg); }
-[data-pose="point"] .rig-brows { transform: translateY(-14px); }
-[data-pose="point"] .rig-mouth .m-open { opacity: 0; }
-[data-pose="point"] .rig-mouth .m-grin { opacity: 1; }
 
 /* going once, going twice: the gavel goes higher each time */
 [data-pose="once"] .rig-arm-right { transform: rotate(-9deg) scale(1.07); }
 [data-pose="twice"] .rig-arm-right { transform: rotate(-24deg) scale(1.18); }
-[data-pose="once"] .rig-brows { transform: translateY(-14px); }
-[data-pose="twice"] .rig-brows { transform: translateY(-24px); }
-[data-pose="twice"] .rig-mouth .m-open { opacity: 0; }
-[data-pose="twice"] .rig-mouth .m-oh { opacity: 1; }
 
 /* sold: one big swing, a second bang, and the gavel stays on the block */
 [data-pose="gavel"] .rig-arm-right { animation: rig-slam 1.5s ease-in both; }
 [data-pose="gavel"] .rig-impact { animation: rig-hit 1.5s linear both; }
-[data-pose="gavel"] .rig-arm-left { transform: rotate(46deg); }
-[data-pose="gavel"] .rig-mouth .m-open { opacity: 0; }
-[data-pose="gavel"] .rig-mouth .m-grin { opacity: 1; }
 
 /* payout and trade: cheer */
 [data-pose="cheer"] .rig-all { animation: rig-hop .8s ease-in-out infinite; }
-[data-pose="cheer"] .rig-arm-left { transform: rotate(96deg); }
 [data-pose="cheer"] .rig-arm-right { transform: rotate(-18deg) scale(1.12); }
-[data-pose="cheer"] .rig-mouth .m-open { opacity: 0; }
-[data-pose="cheer"] .rig-mouth .m-grin { opacity: 1; }
 
 /* paused: relaxed, gavel resting, holding still */
 [data-pose="paused"] .rig-arm-right { transform: rotate(66deg); }
-[data-pose="paused"] .rig-mouth .m-open { opacity: 0; }
-[data-pose="paused"] .rig-mouth .m-smile { opacity: 1; }
 
-/* talking: four mouth shapes in turn, with the head and brows */
-.fx-talking [data-pose] .rig-mouth > g { opacity: 0; }
-.fx-talking [data-pose] .rig-mouth > .m-open { animation: rig-say .64s linear infinite; }
-.fx-talking [data-pose] .rig-mouth > .m-ee { animation: rig-say .64s linear -.48s infinite; }
-.fx-talking [data-pose] .rig-mouth > .m-oh { animation: rig-say .64s linear -.32s infinite; }
-.fx-talking [data-pose] .rig-mouth > .m-smile { animation: rig-say .64s linear -.16s infinite; }
-.fx-talking .rig-head { animation: rig-nod 1.3s ease-in-out infinite; }
-.fx-talking .rig-brows { animation: rig-brow 1.9s ease-in-out infinite; }
-
-@keyframes rig-say { 0%, 24.9% { opacity: 1; } 25%, 100% { opacity: 0; } }
 @keyframes rig-bob { 50% { transform: translateY(12px); } }
 @keyframes rig-hop { 50% { transform: translateY(-55px); } }
-@keyframes rig-blink { 0%, 93%, 100% { opacity: 0; } 94%, 98% { opacity: 1; } }
-@keyframes rig-nod { 30% { transform: rotate(3.5deg); } 70% { transform: rotate(-2.5deg); } }
-@keyframes rig-brow { 40% { transform: translateY(-20px); } 60% { transform: translateY(0); } 80% { transform: translateY(-12px); } }
 @keyframes rig-slam {
   0% { transform: rotate(0); } 34% { transform: rotate(-42deg); } 48% { transform: rotate(68deg); }
   66% { transform: rotate(18deg); } 80%, 100% { transform: rotate(66deg); }

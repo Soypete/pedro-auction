@@ -12,6 +12,14 @@ import (
 )
 
 // EnableVoice is called once at startup, before serving requests.
+func (a *Auction) playerNames() []string {
+	var names []string
+	for _, p := range a.state.Players {
+		names = append(names, p.Name)
+	}
+	return names
+}
+
 func (a *Auction) EnableVoice(ctx context.Context, dir string) {
 	if dir == "" {
 		return
@@ -22,11 +30,7 @@ func (a *Auction) EnableVoice(ctx context.Context, dir string) {
 	for _, p := range a.state.Prizes {
 		lots = append(lots, voice.Lot{Number: p.Lot, Name: p.Name, Wrapped: p.Wrapped, Clue: p.Clue})
 	}
-	var names []string
-	for _, p := range a.state.Players {
-		names = append(names, p.Name)
-	}
-	ann := voice.NewAnnouncer(dir, lots, names)
+	ann := voice.NewAnnouncer(dir, lots, a.playerNames())
 	a.initPrompts(ann.Prompts())
 	for i := 1; i <= 5; i++ {
 		if m := ann.Messages(voice.Cue{Kind: "countdown", Amount: i}); len(m) > 0 {

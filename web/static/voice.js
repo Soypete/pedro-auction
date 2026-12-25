@@ -6,25 +6,8 @@
     return;
   }
 
-  const endpoint = '/api/room/events';
-  let stream = window.auctionRoomStream;
-  if (!stream) {
-    const Native = window.EventSource;
-    stream = window.auctionRoomStream = new Native(endpoint);
-    // The original room loader constructs a private EventSource. Share our
-    // connection with that one constructor call until room.js exports its own.
-    const shared = new Proxy(Native, {
-      construct(target, args) {
-        if (args[0] !== endpoint) return Reflect.construct(target, args);
-        window.EventSource = Native;
-        return stream;
-      }
-    });
-    window.EventSource = shared;
-    window.addEventListener('load', () => {
-      if (window.EventSource === shared) window.EventSource = Native;
-    }, {once: true});
-  }
+  const stream = window.auctionRoomStream; // opened by room.js
+  if (!stream) return;
 
   const priority = {prompt: 0, sold: 6, call: 5, bid: 4, intro: 3, steal: 3, banter: 1};
   const rank = group => priority[group] ?? 2;

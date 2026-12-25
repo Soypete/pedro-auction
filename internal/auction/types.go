@@ -169,13 +169,6 @@ type Command struct {
 	Lot      int
 }
 
-// Suggestion is a (future) mic bid suggestion. Null until the mic step.
-type Suggestion struct {
-	Amount int    `json:"amount"`
-	Text   string `json:"text"`
-	AtMS   int64  `json:"at_ms"`
-}
-
 // State is the full auction state, rebuilt by replaying events. Treat it as
 // immutable: Apply returns a new one and never changes the old one.
 type State struct {
@@ -201,7 +194,6 @@ type State struct {
 	Winners     []Winner
 	NoBid       map[int]int // rounds without a bid, by lot
 	Payout      *Payout     // set in the payout and making_change phases
-	Suggestion  *Suggestion
 	Seq         int
 	TimeMS      int64 // time of the last event
 

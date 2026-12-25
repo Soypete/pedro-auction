@@ -12,14 +12,9 @@ import (
 
 // readPlayers loads the player list the names are checked against.
 func readPlayers(path string) ([]auction.Player, error) {
-	f, err := os.Open(path)
+	guests, err := auction.LoadGuestsFile(path)
 	if err != nil {
 		return nil, err
-	}
-	defer f.Close()
-	guests, err := auction.LoadGuests(f)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	return auction.Seat(guests), nil
 }

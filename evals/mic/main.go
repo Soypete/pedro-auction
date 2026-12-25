@@ -57,12 +57,7 @@ func (s scores) print(label string) {
 }
 
 func roster(path string) (*listen.Roster, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	guests, err := auction.LoadGuests(f)
+	guests, err := auction.LoadGuestsFile(path)
 	if err != nil {
 		return nil, err
 	}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"strings"
 )
@@ -73,6 +74,20 @@ func LoadGuests(r io.Reader) ([]Guest, error) {
 	}
 	if len(guests) != seats {
 		return nil, fmt.Errorf("%d players, want %d", len(guests), seats)
+	}
+	return guests, nil
+}
+
+// LoadGuestsFile is LoadGuests for a file, which its errors name.
+func LoadGuestsFile(path string) ([]Guest, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	guests, err := LoadGuests(f)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	return guests, nil
 }
