@@ -1,0 +1,21 @@
+# Host card
+
+**Before people arrive**
+
+1. Plug the Mac in. Open the TV link on the big screen and tap **Tap for sound**.
+2. Open the phone link on your phone. Keep it to yourself: it controls the auction.
+3. If you turn the microphone on, tell everyone in the room.
+
+**Each item**
+
+1. **Start**, or **Next** after a sale.
+2. Someone shouts. Tap **Names**, tap the bidder, then the price or **+5**.
+3. **Sold!** when the bidding stops. A wrapped item then shows its surprise.
+
+**When something goes wrong**
+
+- Wrong bid or sale: **Undo**.
+- Need a minute: **Pause**.
+- Loud room, or the microphone misses names: use **Names**. It always works.
+- Pedro is slow or wrong: use the buttons. A sale he suggests waits for your **Yes**.
+- The app stopped: start it again with the same command. It goes on where it was.

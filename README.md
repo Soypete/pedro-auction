@@ -1,0 +1,174 @@
+# Candy Auctioneer
+
+A party game for a Mac, a TV and a phone. 29 players each get $100 of pretend money and bid on 29 candy prizes. The TV shows the item, the bids and the clock, and the host runs it from a phone. With a speech model, PedroBot calls the auction aloud and can hear bids like "Nora, forty five". With a language model, the host can also ask Pedro for things: "who is winning?"
+
+![The TV page: Otto leads at $45 for the Licorice Rope](docs/images/tv.png)
+
+The players here are invented. [Use your own](#make-it-yours).
+
+## Quick start: no model
+
+You need git and [podman](https://podman.io) or Docker, running. No account and no model.
+
+```sh
+git clone https://github.com/Soypete/pedro-auction.git
+cd pedro-auction
+make up
+```
+
+The first build took under three minutes here. It prints two links: open the TV link on the big screen and the host link on this Mac. The auction is saved in `data/`; `Ctrl+C` stops it and `make up` goes on where it was. `make up NEW=1` starts over and keeps the old one.
+
+To run it from a phone on the same Wi-Fi:
+
+```sh
+make up PHONE=1
+```
+
+This opens the port on every network the Mac is on. Scan the QR code, and read [Data privacy](#data-privacy) first. There is a short [host card](docs/host-card.md).
+
+Once the image is built, this needs no internet.
+
+<img src="docs/images/phone.png" width="260" alt="The host's phone, with a button for each player">
+
+## Add the voice
+
+One 1.4 GB model, LFM3-Audio-2B, hears the bids and speaks. It runs on the Mac itself, not in the container, because containers on a Mac cannot use its GPU.
+
+```sh
+brew install llama.cpp
+make speech-model
+make up
+```
+
+`make speech-model` downloads the model and checks it. `make up` then starts the speech server and stops it at the end. Turn the microphone on from the host page **on the Mac**: browsers do not allow it on the phone's plain HTTP link.
+
+For the auctioneer's calls, make the clips once. This needs [Go](https://go.dev/dl/) 1.27 and plays nothing:
+
+```sh
+make voices
+```
+
+It makes 285 clips, which took 10 minutes here. You can stop it and go on later.
+
+## Add Qwen
+
+Qwen writes the jokes between bids and powers Ask Pedro. Any OpenAI-compatible server with tool calls should do; this was tested with Qwen 3.8 27B.
+
+| | |
+|---|---|
+| Download | 17.7 GB, `Qwen3.8-27B-UD-Q4_K_XL.gguf` |
+| Memory | 32 GB or more if it runs on this Mac |
+
+**On this Mac.** *Not tried: our tests used Qwen on another machine.*
+
+```sh
+llama serve -hf unsloth/Qwen3.8-27B-GGUF -hff Qwen3.8-27B-UD-Q4_K_XL.gguf --no-mmproj \
+  --alias qwen3.8-27b --jinja -c 16384 --host 127.0.0.1 --port 8081
+```
+
+`make up` finds a server on port 8081 by itself.
+
+**On another machine,** give its address:
+
+```sh
+make up MODEL_URL=http://YOUR-SERVER:8081/v1 MODEL_NAME=qwen3.8-27b
+```
+
+**From a Kei model profile.** With [Kei](https://docs.haikeilabs.com/quickstart/pi), the address and model name can come from a [model profile](https://docs.haikeilabs.com/kei/runtime/model-profiles) with auth type `none`. Save the runtime credential in `~/.candy-auctioneer/kei.credential` (or set `KEI_CREDENTIAL`) and run `make up`. `MODEL_URL` wins over Kei. The file is mounted read-only; it is not in the image, the container's settings or the logs. To manage profiles, [install the kei CLI](https://docs.haikeilabs.com/kei/get-started/install-the-cli).
+
+Kei's only job here is to supply the model profile. It does not check Pi's tool calls.
+
+If the model or Kei is missing or down, the auction runs without jokes and Ask Pedro.
+
+## Pi and the sandbox
+
+Ask Pedro is [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent), pinned, inside the same container. There is nothing more to connect: with a model, `make up` starts it. Hold **Ask Pedro** on the host page or type, for example "Nora forty five" or "who won item four?".
+
+Pi has only the auction's tools: no shell, files or web. The app's own rules check every action, and anything that moves money, such as a sale, waits for the host's **Yes**.
+
+What each way of running it protects:
+
+| | Files on the Mac | Network |
+|---|---|---|
+| `make up` (default) | Sees only `data/`, `cache/voice` and the Kei credential, if used. Not root, read-only system | **Not limited.** A program in the container can reach the internet |
+| `make practice`, `make party` (no container) | **Not isolated.** Pi is an ordinary program on your Mac; only its tool list limits it | Not limited |
+| OpenShell sandbox | Planned | Planned |
+
+We tried this image in [OpenShell](https://docs.haikeilabs.com/quickstart/pi), which can limit the network to named servers. It did not start, so it is not included. For Pi in a sandbox, follow that quickstart.
+
+To run without a container you need Go, Node 22 and `make pi-install`. `make practice` is for trying things and `make party` for the real one.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  TV["TV page"]
+  Phone["Host's phone or Mac<br/>(buttons, microphone on the Mac)"]
+  subgraph Mac["Your Mac"]
+    Speech["Speech server<br/>LFM3-Audio-2B, llama.cpp"]
+    Data[("data/<br/>auction log, host key")]
+    subgraph Box["Container"]
+      App["Auction app<br/>rules, money, pages"]
+      Pi["Pi<br/>auction tools only"]
+      KP["kei-proxy<br/>at start only"]
+    end
+  end
+  Model["Qwen server<br/>this Mac or another machine"]
+  Kei["Kei<br/>model profile"]
+  App -->|live view| TV
+  Phone <-->|host key| App
+  App <-->|"clips and text"| Speech
+  App --- Data
+  App -->|"Ask Pedro"| Pi
+  Pi -->|"tools; money waits for Yes"| App
+  Pi <--> Model
+  App <-->|jokes| Model
+  KP <-->|"address and model name"| Kei
+```
+
+**Fast lane:** a name and a price become a bid in plain code, with no language model.
+**Slow lane:** Ask Pedro sends the request to Pi and Qwen, which pick one of the auction's tools.
+
+## Data privacy
+
+**Tell people when the microphone is on, above all children and their parents.** The game is made for a room with names, voices and money in it, even if the money is pretend.
+
+- **Microphone.** The host page on the Mac sends short clips to the app, which passes them to the speech server. The app accepts only a speech server on this Mac, or the container's own name for this Mac when `make up` sets it. Clips stay in memory and are never saved.
+- **What is saved.** Everything is in `data/` and stays until you delete it:
+  - `party.jsonl` and the `party-*.csv` reports: names and how they sound, prizes, bids, winners and balances. Old auctions are kept as backups.
+  - `mic.log`: for each clip, the time, length, how long it took, and the players heard. No audio and no other words.
+  - `pi.log`: each tool Pi used, with names and amounts.
+  - `host.key`: the key in the phone link. `speech-server.log`: the speech server's timings.
+  - `cache/voice` holds the auctioneer's clips, with names, and Pedro's spoken answers and jokes.
+- **What the model gets.** Jokes: the public name, clue and state of the item, never a wrapped surprise or a player. Ask Pedro, by button, typing or by calling "Pedro" with the microphone on: your words as text, the player names and how they sound, the current item and bid, and past winners and prices. Balances go too when the question needs them. No audio.
+- **If the model is on another machine,** all of that text goes there, and over plain HTTP anyone on the way can read it. With the model on this Mac, or no model, it stays here.
+- **Kei,** only if you give a credential: `kei-proxy` signs in to Kei with it at start, registers this installation the first time, and reads the profile. The app gives it no names, bids or audio.
+- **The phone link** is plain HTTP on your network with a key in it. **Anyone with the link controls the auction.** The phone stays signed in for 7 days. The TV page needs no key, so with `PHONE=1` anyone on the network can watch it.
+- **The container** keeps Pi and the app away from the rest of your files. It does not limit the network, and it does not protect `data/`, which it needs.
+- **Downloads.** The first build and `make speech-model` fetch files from Docker Hub, Debian, npm, Haikei and Hugging Face.
+
+To forget a party, delete `data/` and `cache/`.
+
+## Known limits
+
+- **Loud rooms.** With computer voices saying one clear name at a time, 145 of 174 were heard right and none was taken for someone else; in made-up room noise it was 40 of 72. When two spoke at once, it never got both. At the one real, loud party, the microphone logged about 600 clips and accepted no voice bid, and the one item opened went unsold after 30 seconds. **Use the phone's Names buttons in a loud room.**
+- **Ask Pedro needs a model server that isn't busy with other work.** It gives up after 12 seconds and says so. Typed requests to Pi: 44 of 44 test cases correct with Qwen. Ask Pedro's own timed tests are pending: the server was shared and busy, and nearly all requests timed out.
+- **Exactly 29 players and 29 prizes.** The money rules are built on that.
+- **Names** are one word of 2 to 12 letters. If a name could be two players, it is a tie and the host picks; the app does not guess.
+- After a Mac has slept, podman's clock can be wrong for a while.
+
+## Make it yours
+
+- **Players:** copy `players.csv` to `data/party-players.csv` and edit it. `sounds_like` holds other spellings the speech model may write, separated by spaces. It is optional. A name the auction already uses as another word is refused at the start. `data/` is not in git, so real names stay out of it.
+- **Prizes:** copy `prizes.csv` to `data/party-prizes.csv`.
+- Then run `make voices` again for the new names, and `make up NEW=1`.
+- **Artwork:** swap in your own if you want to change it or use it commercially. The files are listed in [LICENSE-ART.md](LICENSE-ART.md).
+
+`make help` lists the commands and `make test` runs the tests, which need Go, Node and no model. `make mic-clips` records computer voices to files for the microphone tests, without playing them.
+
+## Licence
+
+- **Code:** [MIT](LICENSE).
+- **Soypete Tech artwork:** Creative Commons, see [LICENSE-ART.md](LICENSE-ART.md).
+- **Fonts:** their own licences, next to them in `web/static/brand/fonts`.
+- **Models** are not included; you download them. LFM3-Audio-2B has the [LFM Open License 1.0](https://huggingface.co/LiquidAI/LFM3-Audio-2B-GGUF/blob/main/LICENSE), which limits commercial use to organisations under $10 million a year in revenue. Qwen 3.8 27B is [Apache 2.0](https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/LICENSE).
