@@ -1,0 +1,11 @@
+# What a party leaves behind: names, cash, the host key, logs, voice clips.
+data/
+cache/
+# Computer-voice recordings, made by make mic-clips.
+evals/mic/wav/
+evals/mic/chatter/
+/candy-auctioneer
+/pedro-auction
+node_modules/
+*.test
+.DS_Store
