@@ -1,0 +1,9 @@
+{
+  "name": "candy-auctioneer-pi",
+  "private": true,
+  "type": "module",
+  "description": "Pi, pinned. npm ci installs it for the container and for running it directly on a Mac.",
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "1.10.0"
+  }
+}
