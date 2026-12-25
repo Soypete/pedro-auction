@@ -1,0 +1,12 @@
+# Only what the Dockerfile copies.
+*
+!go.mod
+!*.go
+!internal
+!web
+!pi
+pi/node_modules
+!scripts/pi.sh
+!scripts/container-start.sh
+!players.csv
+!prizes.csv
