@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -84,8 +85,7 @@ func (g *Gate) Allow(ctx context.Context, tool string) error {
 		return ErrUnreachable
 	case !yes(answer.text("decision")):
 		return &Denied{code}
-	case !answer.about(ToolPrefix + tool), answer.has("error"), answer.has("errors"), answer.has("enrollment"),
-		answer.has("deny_source"), answer.text("policy_id") == "":
+	case !answer.only(ToolPrefix + tool), answer.text("policy_id") == "":
 		return ErrUnreachable // it says yes and something else as well
 	}
 	return nil
@@ -144,15 +144,23 @@ func (o object) text(name string) string {
 	return s
 }
 
-func (o object) has(name string) bool {
-	v, ok := o[name]
-	return ok && string(v) != "null"
-}
+// plainYes lists all that a yes of the pinned kei-proxy holds. A reason, an error or
+// anything else, in whatever spelling, makes it something other than a plain yes.
+var plainYes = []string{"schema", "decision", "policy_id", "policy_bundle_version", "policy_bundle_digest", "policy_revision", "bundle_state"}
 
-// about is false when the answer names another tool or action than the one asked
-// about. Kei's own answer names none.
-func (o object) about(tool string) bool {
-	return (!o.has("tool") || o.text("tool") == tool) && (!o.has("action") || o.text("action") == "execute")
+// only is true for a plain yes. It may repeat the tool and the action it was asked
+// about, but not name others.
+func (o object) only(tool string) bool {
+	for name := range o {
+		switch {
+		case slices.Contains(plainYes, name):
+		case name == "tool" && o.text(name) == tool:
+		case name == "action" && o.text(name) == "execute":
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func (o object) errorCode() string {
