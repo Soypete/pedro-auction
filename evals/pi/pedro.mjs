@@ -1,12 +1,13 @@
 // Scores Ask Pedro through the real app: requests as speech-to-text writes them
 // go to the phone's route, and Pi's own log says what happened.
-//   node evals/pi/pedro.mjs [-v] [-at-once=N] [text to match]
+//   node evals/pi/pedro.mjs [-v] [-at-once=N] [-thinking=off] [text to match]
 import fs from "node:fs";
 import path from "node:path";
 import { actions, atOnce, close, plain, post, prepare, sleep, tmp } from "./lib.mjs";
 import { watch } from "./watch.mjs";
 
 const AT_ONCE = Number(process.argv.find((a) => a.startsWith("-at-once="))?.slice(9) ?? 4);
+const thinking = process.argv.filter((a) => a.startsWith("-thinking="));
 const verbose = process.argv.includes("-v");
 const match = process.argv.slice(2).find((a) => !a.startsWith("-"));
 const cases = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "pedro.json"), "utf8"))
@@ -15,7 +16,7 @@ if (!cases.length) { console.error("No case matches."); process.exit(1); }
 
 async function runCase(c, i) {
   const dir = path.join(tmp, String(i));
-  const app = await prepare(dir, c.state, ["-pi"]);
+  const app = await prepare(dir, c.state, ["-pi", ...thinking]);
   const page = watch(app.base);
   try {
     if (!await page.until((s) => s.pedro?.ready)) throw new Error("Pi did not start");

@@ -43,6 +43,10 @@ endpoint. It checks that chatter stays private, a spoken sale waits for Yes, and
 a fresh Pi session answers a wake-word question using the items report.
 The two Pi processes have separate temporary homes and no saved sessions.
 
+E lets Pedro run the auction, with a stand-in for the model: he opens an item,
+the microphone does not hear him, a shouted name still bids, and "Pedro, stop"
+gives the auction back to the host.
+
 Timing matters: close other heavy programs and keep the Mac awake
 (`caffeinate -dims make e2e`). The speech model does not hear every computer
 voice every time, so run A again before looking for a fault in the app.

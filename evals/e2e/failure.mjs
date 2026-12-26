@@ -35,7 +35,7 @@ export async function failure() {
   dead.listen(0, '127.0.0.1');
   await once(dead, 'listening');
   const url = 'http://127.0.0.1:' + dead.address().port;
-  const p = new Party('C', ['-stt-url', url, '-model-url', url + '/v1', '-pi']);
+  const p = new Party('C', ['-stt-url', url, '-model-url', url + '/v1', '-pi', '-show=false']);
   p.env = { MODEL_URL: url + '/v1' };
   await p.start();
   const { tv, phone } = p;

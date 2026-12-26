@@ -12,7 +12,7 @@ function lines(file) {
 }
 
 async function setup(id) {
-  const p = new Party(id, ['-voice', '', '-stt-url', stt, '-pi']);
+  const p = new Party(id, ['-voice', '', '-stt-url', stt, '-pi', '-show=false']);
   await p.start();
   await p.phone.wait('state.pedro?.ready && state.pedro.wake_word', 15000);
   await p.tv.tap(mic);

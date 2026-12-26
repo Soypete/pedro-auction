@@ -53,7 +53,7 @@ export async function openAuction(dir, args = []) {
   // model here is two empty files, so the jokes stop after two tries.
   const model = args.includes("-pi") ? process.env.MODEL_URL ?? "http://127.0.0.1:8081/v1" : "http://127.0.0.1:9/v1";
   const child = spawn(binary, ["-addr", `127.0.0.1:${port}`, "-log", path.join(dir, "log.jsonl"), "-prizes", path.join(root, "prizes.csv"), "-players", path.join(root, "players.csv"),
-    "-voice", path.join(dir, "none"), "-model-url", model, "-model", process.env.MODEL_NAME ?? "qwen3.8-27b", ...args],
+    "-show=false", "-voice", process.env.VOICE_DIR ?? path.join(dir, "none"), "-model-url", model, "-model", process.env.MODEL_NAME ?? "qwen3.8-27b", ...args],
     { cwd: root, stdio: "ignore", env: { ...process.env, AUCTION_PI_HOME: path.join(dir, "pi"), SPEECH_MODEL_DIR: noVoice } });
   children.add(child);
   const base = `http://127.0.0.1:${port}`;
