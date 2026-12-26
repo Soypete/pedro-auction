@@ -639,6 +639,54 @@ func TestKeiDecidesEveryTool(t *testing.T) {
 	}
 }
 
+// What Kei refuses, the host does with the button, and the phone says so.
+func TestKeisNoLeavesTheButtons(t *testing.T) {
+	asked := 0
+	refuse := gateFunc(func(string) error { asked++; return errors.New("kei denied it: policy_deny") })
+	r := newPedro(t)
+	r.a.pedro.Gate = refuse
+	r.act(openBen...)
+	for _, words := range []string{"", "Sold! Ben has it.", "I could not do that."} {
+		v := r.ask("sold", func(string) (string, error) {
+			if err := r.a.PedroMayUse(r.Context(), piToken, "sold"); code(err) != codeKei || !strings.Contains(err.Error(), "Use the button") {
+				t.Error(err)
+			}
+			if err := r.a.PedroDo(r.Context(), piToken, auction.Command{Action: "sold"}); err == nil {
+				t.Error("it ran")
+			}
+			return words, nil
+		})
+		if v.Answer != keiSaysNo || v.Card != nil || len(r.a.state.Winners) != 0 {
+			t.Fatalf("%q: %+v", words, v)
+		}
+	}
+	before := asked
+	if r.act(auction.Command{Action: "sold"}); len(r.a.state.Winners) != 1 || asked != before {
+		t.Fatal("the host's button asked Kei")
+	}
+
+	s := newShow(t, auctioneer)
+	s.a.pedro.Gate = gateFunc(func(tool string) error {
+		if tool == "payout" {
+			return errors.New("kei denied it: policy_deny")
+		}
+		return nil
+	})
+	s.act(auction.Command{Action: "start"})
+	s.a.mu.Lock()
+	s.a.state.Phase, s.a.state.Pot, s.a.state.Payout = auction.PhasePayout, 100, &auction.Payout{PerPerson: 5}
+	s.a.mu.Unlock()
+	s.a.SetShow(false)
+	s.a.SetShow(true)
+	s.pass(1200)
+	if s.view().Note != keiSaysNo || s.view().Card != nil {
+		t.Fatalf("the host is not told: %+v", s.view())
+	}
+	if s.act(auction.Command{Action: "payout"}); s.view().Note == keiSaysNo {
+		t.Fatal("the hint stayed after the button")
+	}
+}
+
 func TestSentences(t *testing.T) {
 	for in, want := range map[string]int{"Hello": 0, "Hello!": 0, "Hello! ": 6, "Wow!! Yes": 5, "It costs 4.50 now": 0, "Hi\nthere": 3, "Wait... what": 7, "Bag No. ": 0, "Bag No. 2 is next! Go": 18, "Yours. Go": 6} {
 		if got := sentenceEnd(in); got != want {

@@ -33,7 +33,15 @@ func daemon(t *testing.T, h http.HandlerFunc) string {
 }
 
 func TestOnlyAClearYesAllows(t *testing.T) {
-	const schema = `"schema":"kei.authorize-response/v1"`
+	// These are the answers of a real kei-proxy 0.22.2, with made-up ids.
+	const (
+		schema = `"schema":"kei.authorize-response/v1"`
+		bundle = `"policy_bundle_version":2,"policy_bundle_digest":"sha256:0000000000000000000000000000000000000000000000000000000000000000","policy_revision":1,"bundle_state":"active"`
+		policy = `"policy_id":"00000000-0000-4000-8000-000000000001",` + bundle
+		permit = schema + `,"decision":"permit",` + policy
+		deny   = schema + `,"decision":"deny","reason_code":"policy_deny","deny_source":"policy","reason":"policy denied",` + policy
+		noRule = schema + `,"decision":"deny","reason_code":"no_matching_policy","hint":"Add a policy for this target","deny_source":"policy","reason":"no policy check matched the operation",` + bundle
+	)
 	for _, c := range []struct {
 		name    string
 		status  int
@@ -41,27 +49,33 @@ func TestOnlyAClearYesAllows(t *testing.T) {
 		allowed bool
 		denied  string
 	}{
-		{"allow", 200, `{` + schema + `,"decision":"allow"}`, true, ""},
-		{"deny", 200, `{` + schema + `,"decision":"deny","reason_code":"no_matching_policy"}`, false, "no_matching_policy"},
+		{"permit", 200, `{` + permit + `}` + "\n", true, ""},
+		{"allow, the client's other word", 200, `{` + schema + `,"decision":"allow",` + policy + `}`, true, ""},
+		{"deny", 200, `{` + deny + `}`, false, "policy_deny"},
+		{"no policy", 200, `{` + noRule + `}`, false, "no_matching_policy"},
+		{"another word", 200, `{` + schema + `,"decision":"permitted",` + policy + `}`, false, "no_reason"},
+		{"yes in capitals", 200, `{` + schema + `,"decision":"PERMIT",` + policy + `}`, false, "no_reason"},
+		{"yes as a list", 200, `{` + schema + `,"decision":["permit"],` + policy + `}`, false, "no_reason"},
+		{"yes by no policy", 200, `{` + schema + `,"decision":"permit",` + bundle + `}`, false, ""},
+		{"yes with a no in it", 200, `{` + permit + `,"deny_source":"policy"}`, false, ""},
 		{"asks for more", 200, `{` + schema + `,"decision":"enrollment_required"}`, false, "no_reason"},
 		{"a reason that is no code", 200, `{` + schema + `,"decision":"deny","reason_code":"see http://10.0.0.1"}`, false, "no_reason"},
 		{"not set up", 403, `{"error":{"code":"owner_subject_unavailable"}}`, false, ""},
-		{"yes with an error status", 500, `{` + schema + `,"decision":"allow"}`, false, ""},
-		{"another schema", 200, `{"decision":"allow"}`, false, ""},
-		{"yes about another tool", 200, `{` + schema + `,"decision":"allow","tool":"auction.sold"}`, false, ""},
-		{"yes about this tool", 200, `{` + schema + `,"decision":"allow","tool":"auction.start"}`, true, ""},
-		{"yes to another action", 200, `{` + schema + `,"decision":"allow","action":"read"}`, false, ""},
-		{"yes and junk", 200, `{` + schema + `,"decision":"allow"} junk`, false, ""},
-		{"yes twice", 200, `{` + schema + `,"decision":"allow"}{` + schema + `,"decision":"allow"}`, false, ""},
-		{"no, then yes", 200, `{` + schema + `,"decision":"deny","decision":"allow"}`, false, ""},
-		{"no, then yes in capitals", 200, `{` + schema + `,"decision":"deny","Decision":"allow"}`, false, ""},
-		{"only capitals", 200, `{` + schema + `,"DECISION":"allow"}`, false, "no_reason"},
-		{"yes with an error", 200, `{` + schema + `,"decision":"allow","error":{"code":"broken"}}`, false, ""},
-		{"yes in a list", 200, `[{` + schema + `,"decision":"allow"}]`, false, ""},
-		{"yes cut off", 200, `{` + schema + `,"decision":"allow"`, false, ""},
-		{"yes that never ends", 200, `{` + schema + `,"decision":"allow","reason":"` + strings.Repeat("x", 70<<10) + `"}`, false, ""},
-		{"yes with a reason", 200, `{` + schema + `,"decision":"allow","reason_code":"policy_allow","policy_id":"p1","bundle_state":"current"}`, true, ""},
-		{"no JSON", 200, `allow`, false, ""},
+		{"yes with an error status", 500, `{` + permit + `}`, false, ""},
+		{"no schema", 200, `{"decision":"permit",` + policy + `}`, false, ""},
+		{"yes about another tool", 200, `{` + permit + `,"tool":"auction.sold"}`, false, ""},
+		{"yes about this tool", 200, `{` + permit + `,"tool":"auction.start"}`, true, ""},
+		{"yes to another action", 200, `{` + permit + `,"action":"read"}`, false, ""},
+		{"yes and junk", 200, `{` + permit + `} junk`, false, ""},
+		{"yes twice", 200, `{` + permit + `}{` + permit + `}`, false, ""},
+		{"no, then yes", 200, `{` + schema + `,"decision":"deny","decision":"permit",` + policy + `}`, false, ""},
+		{"no, then yes in capitals", 200, `{` + schema + `,"decision":"deny","Decision":"permit",` + policy + `}`, false, ""},
+		{"only capitals", 200, `{` + schema + `,"DECISION":"permit",` + policy + `}`, false, "no_reason"},
+		{"yes with an error", 200, `{` + permit + `,"error":{"code":"broken"}}`, false, ""},
+		{"yes in a list", 200, `[{` + permit + `}]`, false, ""},
+		{"yes cut off", 200, `{` + permit, false, ""},
+		{"yes that never ends", 200, `{` + permit + `,"reason":"` + strings.Repeat("x", 70<<10) + `"}`, false, ""},
+		{"no JSON", 200, `permit`, false, ""},
 		{"empty", 200, ``, false, ""},
 	} {
 		var asked map[string]any

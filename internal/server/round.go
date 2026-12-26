@@ -20,6 +20,9 @@ type asOf struct {
 func (a *Auction) newRound(now int64) {
 	a.pedro.round.number++
 	a.pedro.round.since = now
+	if a.pedro.note == keiSaysNo { // the button was used
+		a.pedro.note = ""
+	}
 }
 
 // moved is told every event. A round ends with each of them, so also with every new

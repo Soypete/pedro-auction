@@ -49,8 +49,8 @@ func NewGate(socket string) *Gate {
 // reasonCode keeps anything but a plain code, such as an address, out of the log.
 var reasonCode = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 
-// Allow returns nil only for one complete, unambiguous yes to exactly this tool. It sends the tool's
-// name and no arguments: players' names stay in the auction.
+// Allow returns nil only for one complete, unambiguous yes to exactly this tool. It
+// sends the tool's name and no arguments: players' names stay in the auction.
 func (g *Gate) Allow(ctx context.Context, tool string) error {
 	body, err := json.Marshal(map[string]string{"schema": "kei.authorize-request/v1", "tool": ToolPrefix + tool, "action": "execute", "framework": "pi"})
 	if err != nil {
@@ -82,13 +82,18 @@ func (g *Gate) Allow(ctx context.Context, tool string) error {
 		return fmt.Errorf("%w: HTTP %d, %s", ErrUnreachable, res.StatusCode, code)
 	case answer.text("schema") != "kei.authorize-response/v1":
 		return ErrUnreachable
-	case answer.text("decision") != "allow":
+	case !yes(answer.text("decision")):
 		return &Denied{code}
-	case !answer.about(ToolPrefix + tool), answer.has("error"), answer.has("errors"), answer.has("enrollment"):
+	case !answer.about(ToolPrefix + tool), answer.has("error"), answer.has("errors"), answer.has("enrollment"),
+		answer.has("deny_source"), answer.text("policy_id") == "":
 		return ErrUnreachable // it says yes and something else as well
 	}
 	return nil
 }
+
+// yes knows the two words for it: kei-proxy 0.22.2 says "permit", and Kei's own
+// client also takes "allow".
+func yes(decision string) bool { return decision == "permit" || decision == "allow" }
 
 // object is one JSON object whose names were all different.
 type object map[string]json.RawMessage

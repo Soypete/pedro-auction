@@ -90,6 +90,7 @@ type request struct {
 	actions int
 	undone  bool
 	outcome string // what the last action did, for the phone
+	byKei   bool   // Kei stopped it, and the outcome tells the host what to do
 	stopped bool   // refused, or waiting for a tap: nothing more this time
 	private bool   // Pi saw money that only the host may see
 }
@@ -374,6 +375,8 @@ func (a *Auction) finishPedro(req *request, answer string, err error) {
 	answer = oneLine(answer)
 	switch {
 	case req.cancelled:
+	case req.byKei:
+		p.answer = req.outcome // not left to the model
 	case errors.Is(err, pilot.ErrSlow), req.slow:
 		p.note = "Pedro took too long. Check the screen, then use the buttons"
 	case err != nil:
@@ -553,6 +556,8 @@ func (a *Auction) decidedDo(req *request, c auction.Command, err error) {
 	a.decided(d)
 }
 
+const keiSaysNo = "Kei does not let Pedro do that. Use the button on this page"
+
 // PedroMayUse asks Kei about one tool call. Without Kei everything that the app's
 // rules allow is allowed; with Kei no answer is a no.
 func (a *Auction) PedroMayUse(ctx context.Context, token, tool string) error {
@@ -563,17 +568,32 @@ func (a *Auction) PedroMayUse(ctx context.Context, token, tool string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	d := Decision{Event: "terminal", Tool: tool, Decision: allowed, By: byKei}
-	if req := a.pedro.acting; req != nil && a.pedro.agent.Owns(token) {
+	req := a.pedro.acting
+	if req != nil && !a.pedro.agent.Owns(token) {
+		req = nil
+	}
+	if req != nil {
 		d.Event = req.moment
 	}
-	if err != nil {
-		d.Decision, d.Reason = denied, err.Error()
+	if err == nil {
+		a.decided(d)
+		return nil
 	}
+	d.Decision, d.Reason = denied, err.Error()
 	a.decided(d)
-	if err != nil {
-		return &auction.APIError{Code: codeKei, Message: "Kei did not allow that. Use the buttons"}
+	if strings.HasPrefix(tool, "read_") {
+		return &auction.APIError{Code: codeKei, Message: "Kei does not let Pedro look that up"}
 	}
-	return nil
+	// The host's own buttons never ask Kei, so they are the way on.
+	switch {
+	case req == nil || req.cancelled:
+	case req.turn == nil:
+		req.stopped, req.byKei, req.outcome = true, true, keiSaysNo
+	case !req.turn.over && tool == req.tool && tool != auction.ActStart: // the app starts an item itself
+		a.pedro.note = keiSaysNo
+		a.tellPedro()
+	}
+	return &auction.APIError{Code: codeKei, Message: keiSaysNo}
 }
 
 // showDo carries out the one tool of a moment. What needs the host's Yes still

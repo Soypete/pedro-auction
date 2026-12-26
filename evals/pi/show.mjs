@@ -4,7 +4,8 @@
 //   node evals/pi/show.mjs                 with a stand-in for the model
 //   MODEL_URL=... node evals/pi/show.mjs -real   with your model
 //   -items=N  stop after N items     SPEECH_URL=http://127.0.0.1:9931  make the clips
-//   -kei=allow, -kei=deny or -kei=down   check Pi's tools with a stand-in for kei-proxy
+//   -kei=permit, -kei=deny or -kei=down   check Pi's tools with a stand-in for kei-proxy
+//   -kei=policy              the same, with a policy that keeps money and prizes for the host
 // Prints how long things took, what was blocked and every wait over three seconds.
 // It plays nothing: no page is opened.
 import { execFileSync } from "node:child_process";
@@ -17,6 +18,9 @@ import { watch } from "./watch.mjs";
 const real = process.argv.includes("-real");
 const items = Number(process.argv.find((a) => a.startsWith("-items="))?.slice(7) ?? 29);
 const kei = process.argv.find((a) => a.startsWith("-kei="))?.slice(5);
+if (kei !== undefined && !["permit", "deny", "down", "policy"].includes(kei)) { console.error("-kei is permit, deny, down or policy"); process.exit(1); }
+// As in our own policy: these are denied, and "continue" has no rule at all.
+const keptForHost = ["payout", "transfer", "settle", "gift", "steal", "sold"];
 const upstream = process.env.MODEL_URL;
 if (real && !upstream) { console.error("-real needs MODEL_URL"); process.exit(1); }
 const KILL_AT = Math.min(14, items - 1), SLOW = [18, 19, 20], SLOW_MS = 6000;
@@ -84,8 +88,17 @@ if (kei) { // answers as kei-proxy serve does; "down" has a socket path and nobo
   if (kei !== "down") http.createServer(async (req, res) => {
     let body = "";
     for await (const chunk of req) body += chunk;
-    checked.push(JSON.parse(body).tool);
-    res.end(JSON.stringify({ schema: "kei.authorize-response/v1", decision: kei, reason_code: kei === "deny" ? "no_matching_policy" : "" }));
+    const { tool } = JSON.parse(body), name = tool.replace("auction.", "");
+    checked.push(tool);
+    // The answers of kei-proxy 0.22.2, with made-up ids.
+    const bundle = { policy_bundle_version: 2, policy_bundle_digest: `sha256:${"0".repeat(64)}`, policy_revision: 1, bundle_state: "active" };
+    const rule = { policy_id: "00000000-0000-4000-8000-000000000001", ...bundle };
+    const noRule = kei === "deny" || name === "continue";
+    const answer = kei === "permit" || kei === "policy" && !noRule && !keptForHost.includes(name) ? { decision: "permit", ...rule }
+      : noRule ? { decision: "deny", reason_code: "no_matching_policy", hint: "Add a policy for this target", deny_source: "policy", reason: "no policy check matched the operation", ...bundle }
+      : { decision: "deny", reason_code: "policy_deny", deny_source: "policy", reason: "policy denied", ...rule };
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify({ schema: "kei.authorize-response/v1", ...answer }) + "\n");
   }).listen(socket).unref();
 }
 const speech = process.env.SPEECH_URL ? ["-stt-url", process.env.SPEECH_URL] : [];
@@ -140,7 +153,7 @@ while (page.state.phase !== "trade" && page.state.completed < items) {
       break;
     case "payout": case "making_change": {
       // Pedro may only ask. With Pi away the host taps the button.
-      const asks = await page.until((x) => x.pedro.card, 16000);
+      const asks = await page.until((x) => x.pedro.card || x.pedro.note?.startsWith("Kei does not"), 16000) && page.state.pedro.card;
       if (page.state.phase !== s.phase) fail("money moved without Yes");
       if (asks) { cards++; await must(s.phase, {}, `?card=${page.state.pedro.card.id}&answer=yes`); }
       else await must(s.phase === "payout" ? "payout" : "continue");
@@ -182,7 +195,8 @@ if (kei) {
   const byKei = lines.filter((l) => l.by === "kei");
   console.log(`Kei ${kei}: ${checked.length} tool calls checked; in the log ${count(byKei, "decision")} (${count(byKei, "reason")})`);
   const ran = lines.some((l) => l.by === "app rules" && l.decision !== "denied");
-  if (!byKei.length || ran !== (kei === "allow") || byKei.some((l) => (l.decision === "allowed") !== (kei === "allow"))) fail("the Kei checks");
+  const right = (l) => (l.decision === "allowed") === (kei === "permit" || kei === "policy" && l.tool !== "continue" && !keptForHost.includes(l.tool));
+  if (!byKei.length || ran !== (kei === "permit" || kei === "policy") || !byKei.every(right) || kei === "policy" && cards) fail("the Kei checks");
 }
 if (process.argv.includes("-v")) for (const l of said) console.log(`  [${l.event}] ${l.ms} ms  ${l.said}`);
 if (process.env.KEEP_LOG) fs.copyFileSync(path.join(dir, "decisions.jsonl"), process.env.KEEP_LOG);
