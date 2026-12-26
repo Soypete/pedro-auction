@@ -74,7 +74,7 @@ llama serve -hf unsloth/Qwen3.8-27B-GGUF -hff Qwen3.8-27B-UD-Q4_K_XL.gguf --no-m
 make up MODEL_URL=http://YOUR-SERVER:8081/v1 MODEL_NAME=qwen3.8-27b
 ```
 
-**From a Kei model profile.** With [Kei](https://docs.haikeilabs.com/quickstart/pi), the address and model name can come from a [model profile](https://docs.haikeilabs.com/kei/runtime/model-profiles) with auth type `none`. Save the runtime credential in `~/.candy-auctioneer/kei.credential` (or set `KEI_CREDENTIAL`) and run `make up`. `MODEL_URL` wins over Kei. The file is mounted read-only; it is not in the image, the container's settings or the logs. To manage profiles, [install the kei CLI](https://docs.haikeilabs.com/kei/get-started/install-the-cli).
+**From a Kei model profile.** With [Kei](https://docs.haikeilabs.com/quickstart/pi), the address and model name can come from a [model profile](https://docs.haikeilabs.com/kei/runtime/model-profiles) with auth type `none`. Save the runtime credential in `~/.candy-auctioneer/kei.credential` (or set `KEI_CREDENTIAL`) and run `make up`. `MODEL_URL` wins over Kei. The file is mounted read-only; it is not in the image, the container's settings or the logs. `kei-proxy` 0.22.2 takes the credential only from its environment, so at start it is in the environment of that one process, for at most 15 seconds a call, and of no other. The mounted file stays readable to the programs in the container while it runs. To manage profiles, [install the kei CLI](https://docs.haikeilabs.com/kei/get-started/install-the-cli).
 
 Kei's only job here is to supply the model profile. It does not check Pi's tool calls.
 
@@ -84,7 +84,9 @@ If the model or Kei is missing or down, the auction runs without jokes and Ask P
 
 Ask Pedro is [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent), pinned, inside the same container. There is nothing more to connect: with a model, `make up` starts it. Tap **Ask Pedro** on the host page and speak to the Mac, or type. For example: "Nora forty five" or "who won item four?" With the microphone on, saying "Pedro" works too.
 
-Pi has only the auction's tools: no shell, files or web. The app's own rules check every action, and anything that moves money, such as a sale, waits for the host's **Yes**.
+Pi has only the auction's tools: no shell, files or web. The app checks every action by what it would do: if any balance, the pot, a prize or an unpaid sale would change, it waits for the host's **Yes**. That includes undoing a sale. Undoing a bid does not wait.
+
+`make pi` opens Pi in a terminal, for an auction from `make practice` or `make party`. There it can only look: the app refuses its actions. To ask for an action, use Ask Pedro on the host page. This guards against a model's mistakes, not against other programs on your Mac, which can act as the host.
 
 What each way of running it protects:
 
@@ -133,13 +135,13 @@ flowchart LR
 
 **Tell people when the microphone is on, above all children and their parents.** The game is made for a room with names, voices and money in it, even if the money is pretend.
 
-- **Microphone.** The TV page on the Mac sends short clips to the app, which passes them to the speech server. The app accepts only a speech server on this Mac, or the container's own name for this Mac when `make up` sets it. Clips stay in memory and are never saved.
-- **What is saved.** Everything is in `data/` and stays until you delete it:
+- **Microphone.** The TV page on the Mac sends short clips to the app, which passes them to the speech server. The app accepts only a speech server on this Mac, or the container's own name for this Mac when `make up` sets it. The app keeps clips in memory and does not save them. The speech server is a separate program: `make up` starts llama.cpp's with its output going to `data/speech-server.log`, but if one is already running on that port the app uses it, and what that one keeps is up to it.
+- **What is saved.** The app saves these in `data/`, and they stay until you delete it:
   - `party.jsonl` and the `party-*.csv` reports: names and how they sound, prizes, bids, winners and balances. Old auctions are kept as backups.
   - `mic.log`: for each clip, the time, length, how long it took, and the players heard. No audio and no other words.
   - `pi.log`: each tool Pi used, with names and amounts.
-  - `host.key`: the key in the phone link. `speech-server.log`: the speech server's timings.
-  - `cache/voice` holds the auctioneer's clips, with names, and Pedro's spoken answers and jokes.
+  - `host.key`: the key in the phone link. `speech-server.log`: what the speech server prints.
+- **`cache/voice`** is separate from `data/`. It holds only made voices: the auctioneer's clips, with names, and Pedro's spoken answers and jokes.
 - **What the model gets.** Jokes: the public name, clue and state of the item, never a wrapped surprise or a player. Ask Pedro, by button, typing or by calling "Pedro" with the microphone on: your words as text, the player names and how they sound, the current item and bid, and past winners and prices. Balances go too when the question needs them. No audio.
 - **If the model is on another machine,** all of that text goes there, and over plain HTTP anyone on the way can read it. With the model on this Mac, or no model, it stays here.
 - **Kei,** only if you give a credential: `kei-proxy` signs in to Kei with it at start, registers this installation the first time, and reads the profile. The app gives it no names, bids or audio.
@@ -151,11 +153,25 @@ To forget a party, delete `data/` and `cache/`.
 
 ## Known limits
 
-- **Loud rooms.** With computer voices saying one clear name at a time, 145 of 174 were heard right and none was taken for someone else; in made-up room noise it was 40 of 72. When two spoke at once, it never got both. At the one real, loud party, the microphone logged about 600 clips and accepted no voice bid, and the one item opened went unsold after 30 seconds. **Use the phone's Names buttons in a loud room.**
-- **Ask Pedro needs a model server that isn't busy with other work.** It gives up after 12 seconds and says so. Typed requests to Pi: 44 of 44 test cases correct with Qwen. Ask Pedro's own timed tests are pending: the server was shared and busy, and nearly all requests timed out.
+- **Loud rooms.** In our tests with computer voices, one clear name at a time was heard right in 145 of 174 clips, and none was taken for someone else. In made-up room noise it was 40 of 72, and when two spoke at once it never got both. **Use the phone's Names buttons in a loud room.** [How this was measured](#how-the-figures-were-measured).
+- **Ask Pedro needs a model server that isn't busy with other work.** It gives up after 12 seconds and says so. Its own timed tests are pending: the server was shared and busy, and nearly all requests timed out.
 - **Exactly 29 players and 29 prizes.** The money rules are built on that.
 - **Names** are one word of 2 to 12 letters. If a name could be two players, it is a tie and the host picks; the app does not guess.
 - After a Mac has slept, podman's clock can be wrong for a while.
+
+### How the figures were measured
+
+Each is one run on one Mac, in December 2026. Yours will differ a little: the voices come from your macOS and the speech model does not always answer the same. First run `make mic-clips`, and keep `make speech` running in another window.
+
+| Figure | How | Repeat it with |
+|---|---|---|
+| 145 of 174 right, 0 wrong | Four macOS voices say each of the 29 names, two of them also in a phrase. The recordings go through the microphone code and the speech model | `go run ./evals/mic` |
+| 40 of 72 right, 0 wrong | Two names per voice in nine kinds of made-up noise | `go run ./evals/mic -room` |
+| Both names in 0 of 10 | Two voices mixed at equal loudness | `go run ./evals/mic -multi` (also needs FFmpeg) |
+| 44 of 44 typed requests right | Which tool Pi picks for a typed sentence, with Qwen 3.8 27B, on throwaway auctions. Measured before Pi in a terminal became look-only; not run again since | `make pi-evals`, with `MODEL_URL` and `MODEL_NAME` |
+| About 600 clips, no voice bid accepted | The log of the one real, loud party, where the one item opened went unsold after 30 seconds | **Cannot be repeated:** that log is private |
+
+Times for builds, downloads and voice clips are from one Mac too.
 
 ## Make it yours
 
