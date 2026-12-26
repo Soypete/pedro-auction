@@ -364,10 +364,20 @@ const clipGraceMS = 9000
 // longestClipMS is when to stop believing that the auctioneer still talks.
 const longestClipMS = 25000
 
-// direct are the actions Pi may do by itself: each can simply be undone, or is
-// not about money.
-var direct = []string{auction.ActStart, auction.ActBid, auction.ActUndo, auction.ActPause, auction.ActResume, auction.ActSkip,
-	auction.ActMute, auction.ActUnmute, actToggleBanter, actToggleEffects}
+// needsYes says whether an action has to wait for the host. It tries the action on
+// a copy and compares the money and the prizes, so it holds for every action there
+// is or will be, undo included.
+func (a *Auction) needsYes(c auction.Command) (bool, error) {
+	events, err := a.decide(c)
+	if err != nil {
+		return false, err
+	}
+	after := a.state
+	for _, ev := range events {
+		after = auction.Apply(after, ev)
+	}
+	return c.Override || !auction.SameMoney(a.state, after), nil
+}
 
 // PedroDo carries out an action that Pi asked for, or turns it into a card for
 // the host's tap. This is the only way Pi can act, whatever its prompt says.
@@ -376,7 +386,10 @@ func (a *Auction) PedroDo(token string, c auction.Command) error {
 	defer a.mu.Unlock()
 	p := &a.pedro
 	req := p.request
-	if p.agent == nil || req == nil || !p.agent.Owns(token) {
+	if p.agent == nil || !p.agent.Owns(token) {
+		return notNow("This Pi can only look. Use the host page, or Ask Pedro there")
+	}
+	if req == nil {
 		return notNow("No request is open")
 	}
 	if req.stopped || req.actions >= mostActions {
@@ -384,8 +397,9 @@ func (a *Auction) PedroDo(token string, c auction.Command) error {
 	}
 	req.actions++
 	err := a.pedroDo(req, c)
-	req.outcome = "Done: " + a.describe(c)
-	if err != nil {
+	if err == nil {
+		req.outcome = "Done: " + a.describe(c)
+	} else {
 		req.stopped, req.outcome = true, err.Error()
 		if p.card != nil {
 			req.outcome = "" // the card says it
@@ -411,12 +425,11 @@ func (a *Auction) pedroDo(req *request, c auction.Command) error {
 		}
 		req.undone = true
 	}
-	if slices.Contains(direct, c.Action) && !c.Override {
-		return a.do(c)
-	}
-	// Refuse now what the rules would refuse after the tap.
-	if _, err := auction.Decide(a.state, c, a.now()); err != nil {
+	// What the rules would refuse after the tap is refused now.
+	if wait, err := a.needsYes(c); err != nil {
 		return err
+	} else if !wait {
+		return a.do(c)
 	}
 	p := &a.pedro
 	p.lastID++
@@ -459,7 +472,7 @@ func (a *Auction) situation() string {
 	if phase == auction.PhaseGoingOnce || phase == auction.PhaseGoingTwice {
 		phase = auction.PhaseBidding
 	}
-	return fmt.Sprint(phase, s.CurrentLot, s.Steal, s.HighBid, s.HighBidder, len(s.Winners), s.Pot, s.Bank)
+	return fmt.Sprint(phase, s.CurrentLot, s.Steal, s.HighBid, s.HighBidder, len(s.Winners), s.Pot, s.Bank, s.UndoTarget())
 }
 
 func (a *Auction) describe(c auction.Command) string {
@@ -493,6 +506,12 @@ func (a *Auction) describe(c auction.Command) string {
 		return fmt.Sprintf("Pay out $%d to everyone", s.Payout.PerPerson)
 	case auction.ActContinue:
 		return "Go on after the payout"
+	case auction.ActUndo:
+		return a.describeUndo()
+	case auction.ActSkip:
+		if s.Phase == auction.PhaseStealPick {
+			return fmt.Sprintf("No steal for %s", names[s.HighBidder])
+		}
 	case auction.ActSteal:
 		for _, w := range s.Winners {
 			if w.Lot == c.Lot {
@@ -501,6 +520,46 @@ func (a *Auction) describe(c auction.Command) string {
 		}
 	}
 	return strings.ReplaceAll(strings.TrimPrefix(c.Action, "toggle_"), "_", " ")
+}
+
+// describeUndo says what an undo takes back when that is money or a prize.
+func (a *Auction) describeUndo() string {
+	s := &a.state
+	back, err := a.decide(auction.Command{Action: auction.ActUndo})
+	if err != nil {
+		return "undo"
+	}
+	before := auction.Apply(*s, back[0])
+	if auction.SameMoney(*s, before) {
+		return "undo"
+	}
+	var text string
+	switch {
+	case len(s.Winners) > len(before.Winners):
+		last := s.Winners[len(s.Winners)-1]
+		text = fmt.Sprintf("Take %s back from %s", last.Name, a.playerName(last.Player))
+	case before.Phase == auction.PhasePayout:
+		text = "Undo the payout"
+	case before.Phase == auction.PhaseStealPick:
+		text = "Undo the choice of the steal"
+	case before.Phase == auction.PhaseSettling:
+		text = "Undo the chip-in"
+	default:
+		text = "Undo the sale and open the bidding again"
+	}
+	if s.Pot != before.Pot {
+		text += fmt.Sprintf(", and the pot goes from $%d to $%d", s.Pot, before.Pot)
+	}
+	return text
+}
+
+func (a *Auction) playerName(id string) string {
+	for _, p := range a.state.Players {
+		if p.ID == id {
+			return p.Name
+		}
+	}
+	return id
 }
 
 // PedroReport names the CSV file for a report. Balances are for the phone only.

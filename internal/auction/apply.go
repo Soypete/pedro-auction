@@ -280,6 +280,31 @@ func (s *State) prizesWon(playerID string) int {
 	return n
 }
 
+// SameMoney says whether nobody's money or prizes differ between two states. A
+// sale that is closed but not yet paid counts too, and so does a payout that is due.
+func SameMoney(a, b State) bool {
+	return a.Pot == b.Pot && a.Bank == b.Bank && a.owed() == b.owed() &&
+		slices.EqualFunc(a.Players, b.Players, func(p, q Player) bool { return p.ID == q.ID && p.Balance == q.Balance }) &&
+		slices.Equal(a.Winners, b.Winners)
+}
+
+type debt struct {
+	player     string
+	price, lot int
+}
+
+// owed is the closed sale that waits for its payment or for the choice of a steal,
+// or the payout that waits to be handed out.
+func (s *State) owed() debt {
+	switch s.Phase {
+	case PhaseSettling, PhaseStealPick:
+		return debt{s.HighBidder, s.HighBid, s.CurrentLot}
+	case PhasePayout:
+		return debt{player: "everyone", price: s.Payout.PerPerson}
+	}
+	return debt{}
+}
+
 // UndoTarget returns the sequence number of the event an undo would reverse.
 // Switches and clock events can intervene between that event and the undo.
 func (s State) UndoTarget() int {

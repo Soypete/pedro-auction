@@ -1,6 +1,6 @@
 'use strict';
 /* Ask Pedro: open the TV's mic for one phrase, or type. Shows the words heard,
-   the answer, and a Yes/No card for anything that cannot simply be undone.
+   the answer, and a Yes/No card for anything that moves money or a prize.
    Hidden when the laptop runs without Pedro. Uses host.js's $, state, onTap and flash. */
 
 var pedroSeen = '';      // the last thing Pedro showed, to open the box for news only

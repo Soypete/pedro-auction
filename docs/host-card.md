@@ -17,5 +17,5 @@
 - Wrong bid or sale: **Undo**.
 - Need a minute: **Pause**.
 - Loud room, or the microphone misses names: use **Names**. It always works.
-- Pedro is slow or wrong: use the buttons. A sale he suggests waits for your **Yes**.
+- Pedro is slow or wrong: use the buttons. A sale, or taking one back, waits for your **Yes**.
 - The app stopped: start it again with the same command. It goes on where it was.

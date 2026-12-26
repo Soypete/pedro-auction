@@ -116,9 +116,6 @@ const (
 // do is Do for a caller that holds mu.
 func (a *Auction) do(c auction.Command) error {
 	a.cancelPrompt()
-	if c.Action == "toggle_voice_bids" {
-		return a.commit([]auction.Event{{Type: auction.EvVoiceMode, Seq: a.state.Seq + 1, TimeMS: a.now(), Manual: !a.state.Manual}})
-	}
 	if c.Action == "ask" {
 		return a.setAsk(c.Amount)
 	}
@@ -133,11 +130,23 @@ func (a *Auction) do(c auction.Command) error {
 		a.room.send(a.roomJSON(), a.state.Seq-1)
 		return nil
 	}
-	events, err := auction.Decide(a.state, c, a.now())
+	events, err := a.decide(c)
 	if err != nil {
 		return err
 	}
 	return a.commit(events)
+}
+
+// decide returns the events of an action without carrying it out. The asked price
+// and the switches for jokes and effects have none: they are not in the log.
+func (a *Auction) decide(c auction.Command) ([]auction.Event, error) {
+	switch c.Action {
+	case "toggle_voice_bids":
+		return []auction.Event{{Type: auction.EvVoiceMode, Seq: a.state.Seq + 1, TimeMS: a.now(), Manual: !a.state.Manual}}, nil
+	case "ask", actToggleBanter, actToggleEffects:
+		return nil, nil
+	}
+	return auction.Decide(a.state, c, a.now())
 }
 
 // Tick moves the clock on: going once, going twice, sold, or no bids.

@@ -116,7 +116,7 @@ func code(err error) string {
 
 var openBen = []auction.Command{{Action: "start"}, {Action: "bid", Player: "ben", Amount: 40}}
 
-func TestPedroMayOnlyDoWhatCanBeUndone(t *testing.T) {
+func TestPedroWaitsForYesWhenMoneyMoves(t *testing.T) {
 	const direct, tap = "", codeNeedsTap
 	settling := []auction.Command{{Action: "start"}, {Action: "bid", Player: "ben", Amount: 120, Override: true}, {Action: "sold"}}
 	paid := append(settling[:3:3], auction.Command{Action: "transfer", From: "ivy", Player: "ben", Amount: 20})
@@ -146,7 +146,7 @@ func TestPedroMayOnlyDoWhatCanBeUndone(t *testing.T) {
 		{"transfer", settling, "Ivy gives Ben 10", auction.Command{Action: "transfer", From: "ivy", Player: "ben", Amount: 10}, tap},
 		{"settle", paid, "settle", auction.Command{Action: "settle"}, tap},
 		{"payout", five, "pay out", auction.Command{Action: "payout"}, tap},
-		{"continue", append(five[:15:15], auction.Command{Action: "payout"}), "go on", auction.Command{Action: "continue"}, tap},
+		{"continue", append(five[:15:15], auction.Command{Action: "payout"}), "go on", auction.Command{Action: "continue"}, direct},
 		{"unknown", openBen, "double it", auction.Command{Action: "double"}, auction.CodeWrongPhase},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -181,6 +181,141 @@ func TestPedroMayOnlyDoWhatCanBeUndone(t *testing.T) {
 				t.Fatal("one card ran twice")
 			}
 		})
+	}
+}
+
+// money is what everyone has and is owed, written out without the app's own helper.
+func money(s auction.State) string {
+	owed := ""
+	if s.Phase == auction.PhaseSettling || s.Phase == auction.PhaseStealPick {
+		owed = fmt.Sprint(s.HighBidder, s.HighBid)
+	}
+	return fmt.Sprint(s.Players, s.Pot, s.Bank, s.Winners, owed)
+}
+
+// TestNoToolMovesMoneyWithoutYes tries every action the server knows in every kind
+// of moment. New actions are in it by themselves.
+func TestNoToolMovesMoneyWithoutYes(t *testing.T) {
+	do := func(action string) auction.Command { return auction.Command{Action: action} }
+	bid := func(who string, amount int) auction.Command {
+		return auction.Command{Action: "bid", Player: who, Amount: amount, Override: amount > 100}
+	}
+	join := func(parts ...[]auction.Command) []auction.Command { return slices.Concat(parts...) }
+	sale := []auction.Command{do("start"), bid("ben", 40), do("sold")}
+	settling := []auction.Command{do("start"), bid("ben", 120), do("sold")}
+	chipped := join(settling, []auction.Command{{Action: "transfer", From: "ivy", Player: "ben", Amount: 20}})
+	var five []auction.Command
+	for _, p := range []string{"ivy", "nora", "gus", "beatrix", "silas"} {
+		five = append(five, do("start"), bid(p, 80), do("sold"))
+	}
+	pick := join(sale, []auction.Command{do("start"), bid("nora", 30), do("sold")})
+	moments := map[string][]auction.Command{
+		"new": nil, "open": {do("start")}, "bid": openBen, "sold": sale, "sold and paused later": join(sale, []auction.Command{do("mute")}),
+		"next item": join(sale, []auction.Command{do("start")}), "settling": settling, "chipped in": chipped, "settled": join(chipped, []auction.Command{do("settle")}),
+		"payout": five, "paid out": join(five, []auction.Command{do("payout")}), "after the payout": join(five, []auction.Command{do("payout"), do("continue")}),
+		"steal pick": pick, "stolen": join(pick, []auction.Command{{Action: "steal", Lot: 1}}), "no steal": join(pick, []auction.Command{do("skip")}),
+		"skipped": {do("start"), do("skip")},
+		"gift":    nil, "gifted": nil,
+	}
+	cards := map[string]string{}
+	for moment, setup := range moments {
+		for _, action := range acceptedActions(t) {
+			r := newPedro(t)
+			r.a.state.Steals = []int{1}
+			if len(setup) > 10 || strings.HasPrefix(moment, "settl") || strings.HasPrefix(moment, "chip") {
+				r.a.state.Steals = nil
+			}
+			r.act(setup...)
+			if strings.HasPrefix(moment, "gift") {
+				for len(r.a.state.Queue) > 0 && r.a.state.Phase != auction.PhaseGift {
+					r.act(do("start"))
+					r.now += 30000
+					r.a.Tick()
+				}
+				if moment == "gifted" {
+					r.act(auction.Command{Action: "gift", Player: "ben"})
+				}
+			}
+			c := auction.Command{Action: action}
+			switch action {
+			case "bid":
+				c.Player, c.Amount = "nora", 60
+			case "transfer":
+				c.From, c.Player, c.Amount = "ivy", "ben", 20
+			case "gift":
+				c.Player = "nora"
+			case "steal":
+				c.Lot = 1
+			case "ask":
+				c.Amount = 60
+			}
+			before, seq, target := money(r.a.state), r.a.state.Seq, r.a.state.UndoTarget()
+			var got error
+			v := r.ask("Nora 60", func(string) (string, error) { got = r.a.PedroDo(piToken, c); return "", nil })
+			if money(r.a.state) != before {
+				t.Errorf("%s: Pi's %s moved money without Yes", moment, action)
+				continue
+			}
+			if (code(got) == codeNeedsTap) != (v.Card != nil) || v.Card != nil && r.a.state.Seq != seq {
+				t.Errorf("%s: %s: %v with card %v", moment, action, got, v.Card)
+			}
+			if v.Card == nil {
+				continue
+			}
+			cards[moment+" "+action] = v.Card.Text
+			if err := r.a.AnswerCard(v.Card.ID, true); err != nil || money(r.a.state) == before {
+				t.Errorf("%s: %s after Yes: %v, or nothing moved", moment, action, err)
+			}
+			if action == "undo" && r.a.state.UndoTarget() == target {
+				t.Errorf("%s: undo after Yes did nothing", moment)
+			}
+		}
+	}
+	for key, want := range map[string]string{
+		"sold undo":           "Take Item back from Ben, and the pot goes from $40 to $0",
+		"settled undo":        "Take Item back from Ben, and the pot goes from $120 to $0",
+		"gifted undo":         "Take Item back from Ben",
+		"settling undo":       "Undo the sale and open the bidding again",
+		"chipped in undo":     "Undo the chip-in",
+		"stolen undo":         "Undo the choice of the steal",
+		"steal pick skip":     "No steal for Nora",
+		"steal pick undo":     "Undo the sale and open the bidding again",
+		"paid out undo":       "Undo the payout, and the pot goes from $110 to $400",
+		"bid sold":            "Sell to Ben for $40",
+		"chipped in settle":   "Ben pays $120",
+		"chipped in transfer": "Ivy gives Ben $20",
+		"gift gift":           "Give this item to Nora",
+	} {
+		if cards[key] != want {
+			t.Errorf("%s: card %q, want %q", key, cards[key], want)
+		}
+	}
+	// Undo of a mere bid stays immediate.
+	for _, key := range []string{"bid undo", "open undo", "next item undo", "skipped undo"} {
+		if cards[key] != "" {
+			t.Errorf("%s waits: %q", key, cards[key])
+		}
+	}
+}
+
+// An undo card is for one step. When another step comes, the card is gone.
+func TestUndoCardIsForOneStep(t *testing.T) {
+	r := newPedro(t)
+	r.act(openBen...)
+	r.act(auction.Command{Action: "sold"})
+	undo := func(string) (string, error) { return "", r.a.PedroDo(piToken, auction.Command{Action: "undo"}) }
+	v := r.ask("undo", undo)
+	if v.Card == nil || r.a.state.Pot != 40 {
+		t.Fatalf("pot %d, card %+v", r.a.state.Pot, v.Card)
+	}
+	r.act(auction.Command{Action: "start"})
+	if r.view().Card != nil || r.a.AnswerCard(v.Card.ID, true) == nil || r.a.state.Pot != 40 {
+		t.Fatal("the card outlived the step it was for")
+	}
+	r.act(auction.Command{Action: "undo"})
+	v = r.ask("undo", undo)
+	if err := r.a.AnswerCard(v.Card.ID, true); err != nil || r.a.state.Pot != 0 || r.a.state.HighBidder != "ben" {
+		t.Fatalf("Yes: %v, pot %d", err, r.a.state.Pot)
 	}
 }
 
