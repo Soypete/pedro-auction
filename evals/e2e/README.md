@@ -40,7 +40,7 @@ D runs after A because both use the same speech recognizer. It uses the
 real Pi model endpoint configured by scripts/pi.sh (`MODEL_URL`).
 It sends test requests and auction state, including roster names, to that
 endpoint. It checks that chatter stays private, a spoken sale waits for Yes, and
-a fresh Pi session answers a wake-word question using the items report.
+a fresh Pi session answers a wake-word question about an earlier sale.
 The two Pi processes have separate temporary homes and no saved sessions.
 
 E lets Pedro run the auction, with a stand-in for the model: he opens an item,
