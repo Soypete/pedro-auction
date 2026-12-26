@@ -7,13 +7,13 @@ cd "$(dirname "$0")/.."
 
 credential=kei.credential
 
-# kei runs kei-proxy with the credential in the environment of only that one
-# short-lived program.
+# kei runs kei-proxy, which takes its credential only from the environment. The
+# inner shell reads the file as it turns into kei-proxy, so the credential is in the
+# environment of that one short-lived process: not this shell's, not timeout's.
 kei() {
-  KEI_RUNTIME_TOKEN=$(<"$credential") \
-    KEI_RUNTIME_CONTROL_PLANE_URL=${KEI_RUNTIME_CONTROL_PLANE_URL:-https://app.haikeilabs.com} \
+  KEI_RUNTIME_CONTROL_PLANE_URL=${KEI_RUNTIME_CONTROL_PLANE_URL:-https://app.haikeilabs.com} \
     KEI_RUNTIME_STATE_DIR=/tmp/kei KEI_PROXY_MODEL_CREDENTIAL_IN_LISTINGS=false \
-    timeout 15 kei-proxy "$@" 2>/dev/null
+    timeout 15 bash -c 'KEI_RUNTIME_TOKEN=$(<"$0") exec kei-proxy "$@"' "$credential" "$@" 2>/dev/null
 }
 
 # ask_kei gets the address and name of the model from the Kei profile, never a key.

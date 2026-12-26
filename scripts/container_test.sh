@@ -20,13 +20,18 @@ echo "$*" > "$LOG/app.args"; env > "$LOG/app.env"
 STUB
 cat > bin/timeout <<'STUB'
 #!/bin/bash
+{ env; echo "$*"; } >> "$LOG/timeout.seen"
 shift; exec "$@"
 STUB
 # A stand-in for kei-proxy: it knows one credential, and answers only after a
 # first bootstrap, as Kei does for a new installation.
 cat > bin/kei-proxy <<'STUB'
 #!/bin/bash
-echo "$*" >> "$LOG/kei.calls"
+echo "$*" >> "$LOG/kei.calls"; env > "$LOG/kei.env"
+# On Linux: every other process here, as ps and /proc show it.
+for p in /proc/[0-9]*; do
+  [[ "$p" == "/proc/$$" ]] || tr '\0' '\n' < "$p/environ" >> "$LOG/others.env"
+done 2>/dev/null || true
 [[ "$KEI_RUNTIME_TOKEN" == secret-credential && ! -f "$LOG/kei.down" ]] || exit 1
 case "$*" in
 "runtime bootstrap") : > "$LOG/kei.active" ;;
@@ -49,6 +54,9 @@ echo '{"endpoint":"https://models.example/v1/","default_model":"some/model","aut
 start; has '-model-url https://models.example/v1 -pi -model some/model' app.args
 [[ "$(<kei.calls)" == $'model profile --metadata-only\nruntime bootstrap\nmodel profile --metadata-only' ]] || fail "Kei calls: $(<kei.calls)"
 hasnt secret-credential app.env; hasnt secret-credential app.args; hasnt secret-credential output
+# Only kei-proxy itself has the credential in its environment, and nobody in the arguments.
+has KEI_RUNTIME_TOKEN=secret-credential kei.env; hasnt secret-credential timeout.seen; hasnt secret-credential kei.calls
+[[ ! -e others.env ]] || hasnt secret-credential others.env
 /bin/rm kei.calls; start; [[ "$(<kei.calls)" == 'model profile --metadata-only' ]] || fail "registered again"
 # MODEL_URL wins and Kei is not asked.
 /bin/rm kei.calls; MODEL_URL=http://x/v1 start; has '-model-url http://x/v1' app.args; [[ ! -e kei.calls ]] || fail "asked Kei"
@@ -65,7 +73,20 @@ mkdir data; echo x > data/party-players.csv; start; has '-players data/party-pla
 # The launcher.
 cat > bin/podman <<'STUB'
 #!/bin/bash
-case "$1" in --version) echo podman 5 ;; run) echo "$*" > "$LOG/run.args" ;; esac
+# Containers are files: name.<name> holds the id. As with podman, a name is taken
+# once, and --cidfile is written only for a container that was made.
+echo "$*" >> "$LOG/podman.calls"
+case "$1" in
+--version) echo podman 5 ;;
+container) [[ ! -f "$LOG/hidden" && -f "$LOG/name.$3" ]] ;;
+run)
+  echo "$*" > "$LOG/run.args"
+  while [[ "$1" != "" ]]; do case "$1" in --name) name=$2 ;; --cidfile) cid=$2 ;; esac; shift; done
+  [[ ! -f "$LOG/name.$name" ]] || exit 125
+  [[ -z "${cid:-}" ]] || echo "id-$$" > "$cid"
+  ;;
+stop) for f in "$LOG"/name.*; do [[ "$f" != "$LOG/name.${!#}" && "$(<"$f")" != "${!#}" ]] || /bin/rm "$f"; done ;;
+esac
 STUB
 for tool in curl lsof caffeinate; do printf '#!/bin/bash\nexit 1\n' > "bin/$tool"; done
 printf '#!/bin/bash\necho 192.168.50.14\n' > bin/ipconfig
@@ -80,6 +101,18 @@ MODEL_URL=https://models.example/v1 up; has 'MODEL_URL=https://models.example/v1
 mkdir -p home/.candy-auctioneer; echo secret-credential > home/.candy-auctioneer/kei.credential
 up; has "$HOME/.candy-auctioneer/kei.credential:/app/kei.credential:ro" run.args; hasnt secret-credential run.args; hasnt secret-credential output
 KEI_CREDENTIAL=none up; hasnt kei.credential run.args
+# A second launch fails and leaves the auction that is running alone, also when both
+# start at the same moment and only podman notices the name.
+echo id-first > name.candy-auctioneer
+for race in '' hidden; do
+  [[ -z "$race" ]] || : > "$race"
+  /bin/rm -f podman.calls
+  if PORT=8090 ./scripts/up.sh >output 2>&1; then fail "a second auction with the same name started"; fi
+  [[ "$(cat name.candy-auctioneer 2>/dev/null)" == id-first ]] || fail "the second launch stopped the first auction"
+  hasnt 'stop ' podman.calls
+done
+/bin/rm hidden name.candy-auctioneer
+up; has 'stop -t 5 id-' podman.calls
 printf '#!/bin/bash\nexit 0\n' > bin/lsof
 if ./scripts/up.sh >output 2>&1; then fail "took a busy port"; fi
 has 'in use' output

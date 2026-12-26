@@ -101,6 +101,9 @@ else
   extra=(--add-host=host.docker.internal:host-gateway)
 fi
 port_free
+if "$engine" container inspect "$name" >/dev/null 2>&1; then
+  fail "An auction is already running here, in the container $name. Stop it with Ctrl+C in its window first."
+fi
 people_open
 "$engine" build -t "$image" .
 
@@ -123,19 +126,21 @@ kei)
   ;;
 esac
 
-trap stop_helpers EXIT
+run=$(mktemp -d)
+trap 'stop_helpers; rm -rf "$run"' EXIT
 trap : INT TERM HUP # the container gets the signal too, then this script goes on to clean up
 if start_speech; then extra+=(-e "SPEECH_URL=http://$mac:$speech_port"); fi
 stay_awake
 
 echo "Press Ctrl+C here to stop. The auction is saved in $data."
 result=0
-"$engine" run --rm --init --name "$name" --log-driver none --read-only --tmpfs /tmp \
+"$engine" run --rm --init --name "$name" --cidfile "$run/id" --log-driver none --read-only --tmpfs /tmp \
   --cap-drop ALL --security-opt no-new-privileges \
   -v "$data:/app/data" -v "$PWD/cache/voice:/app/cache/voice" \
   -e "PUBLISHED=$published" -e "CONTAINER_HOST=$mac" -e "NEW=${NEW:-}" \
   "${extra[@]}" "$image" &
 wait $! || result=$?
-# A signal ends the wait early. Give the container time to save and stop.
-"$engine" stop -t 5 "$name" >/dev/null 2>&1 || true
+# A signal ends the wait early. Give the container time to save and stop: only the
+# one this run made, never another with the same name.
+if [[ -s "$run/id" ]]; then "$engine" stop -t 5 "$(<"$run/id")" >/dev/null 2>&1 || true; fi
 exit "$result"
