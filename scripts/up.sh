@@ -14,11 +14,8 @@ set -eu
 cd "$(dirname "$0")/.."
 fail() { echo "$*" >&2; exit 1; }
 on_off() { case "$1" in off | 0 | no | false) echo off ;; esac; }
-case "${PHONE:-}" in
-  1 | on | yes | true) phone=1 ;;
-  "" | off | 0 | no | false) phone= ;;
-  *) fail "PHONE=$PHONE is not clear. Use PHONE=1 to open the network, or leave PHONE out." ;;
-esac
+. scripts/phone.sh
+if phone_open "${PHONE:-}"; then phone=1; else phone=; fi # closed unless you ask
 port=${PORT:-8080} image=${IMAGE:-candy-auctioneer}
 name=${NAME:-candy-auctioneer}
 speech_port=${SPEECH_PORT:-9931}

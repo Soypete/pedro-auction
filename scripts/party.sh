@@ -4,11 +4,15 @@
 # not in a sandbox. Compatible with the Bash shipped on macOS.
 #   MODEL_URL, MODEL_NAME   the model for Pedro and the jokes
 #   AUCTION_PI=0            leave Pedro out
+#   PHONE=off               only this Mac can open the pages. Without PHONE the host's
+#                           phone can: this opens the networks the Mac is on
 #   PORT, SPEECH_PORT       other ports
 set -eu
 cd "$(dirname "$0")/.."
 
 fail() { echo "$*" >&2; exit 1; }
+. scripts/phone.sh
+if phone_open "${PHONE-1}"; then phone=(-phone); else phone=(); fi # open unless you say off
 mode=${1:-party}
 port=${PORT:-8080}
 # Your own lists win over the samples.
@@ -93,7 +97,7 @@ start_speech() {
 }
 
 export MODEL_URL=${MODEL_URL:-http://127.0.0.1:8081/v1} MODEL_NAME=${MODEL_NAME:-qwen3.8-27b}
-args=(-phone -addr "127.0.0.1:$port" -players "$players" -prizes "$prizes" -log "$log" -model-url "$MODEL_URL" -model "$MODEL_NAME")
+args=(${phone[@]+"${phone[@]}"} -addr "127.0.0.1:$port" -players "$players" -prizes "$prizes" -log "$log" -model-url "$MODEL_URL" -model "$MODEL_NAME")
 if [[ "$mode" == practice || "$mode" == party-new ]]; then args+=(-new); fi
 # Pedro is an extra. AUCTION_PI=0 make party leaves it out.
 if [[ "${AUCTION_PI:-1}" == 0 ]]; then

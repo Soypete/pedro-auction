@@ -5,11 +5,12 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap '/bin/rm -rf "$tmp"' EXIT
 mkdir -p "$tmp"/{bin,scripts,data,cache/voice}
-cp scripts/party.sh scripts/speech.sh "$tmp/scripts/"
+cp scripts/party.sh scripts/speech.sh scripts/phone.sh "$tmp/scripts/"
 cp Makefile "$tmp/"
 cd "$tmp"
 for tool in bash dirname mkdir sleep; do /bin/ln -s "$(command -v "$tool")" "bin/$tool"; done
 export PATH="$tmp/bin"
+unset PHONE
 printf 'sample\n' > data/party-prizes.csv
 printf 'sample\n' > players.csv
 export SPEECH_MODEL_DIR="$tmp/speech"
@@ -94,6 +95,19 @@ check '-new' app.args
 launch practice
 check '-log data/practice.jsonl' app.args
 check '-new' app.args
+# The phone's network is open without PHONE, and closed when you say so.
+for mode in practice party; do
+  for word in 1 on yes true; do PHONE=$word launch $mode; check '-phone -addr 127.0.0.1:8080' app.args; done
+  for word in "" off 0 no false; do
+    PHONE=$word launch $mode
+    check '-addr 127.0.0.1:8080' app.args
+    [[ $(<app.args) != *-phone* ]] || { echo "PHONE=$word opened the network in $mode"; exit 1; }
+  done
+  /bin/rm app.args
+  if PHONE=maybe launch $mode >/dev/null; then exit 1; fi
+  check 'is not clear' output
+  [[ ! -e app.args ]]
+done
 : > nopi
 launch practice
 check 'Ask Pedro is off' output

@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap '/bin/rm -rf "$tmp"' EXIT
 mkdir -p "$tmp"/{bin,scripts,home}
-cp scripts/{container-start,up,speech}.sh "$tmp/scripts/"
+cp scripts/{container-start,up,speech,phone}.sh "$tmp/scripts/"
 cd "$tmp"
 unset MODEL_URL MODEL_NAME KEI_CREDENTIAL PHONE NEW PORT CONTAINER IMAGE NAME DATA_DIR SPEECH
 export PATH="$tmp/bin:$PATH" HOME="$tmp/home" SPEECH_MODEL_DIR="$tmp/none" LOG="$tmp"
