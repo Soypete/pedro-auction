@@ -198,9 +198,9 @@ Each is one run on one Mac, in December 2026. Yours will differ a little: the vo
 | Both names in 0 of 10 | Two voices mixed at equal loudness | `go run ./evals/mic -multi` (also needs FFmpeg) |
 | 44 of 44 typed requests right | Which tool Pi picks for a typed sentence, with Qwen 3.8 27B, on throwaway auctions. Measured before Pi in a terminal became look-only; not run again since | `make pi-evals`, with `MODEL_URL` and `MODEL_NAME` |
 | Pi opened 27 of 31 items, the app the other 4. No wait over 3 seconds | A whole auction with Qwen 3.8 27B on a shared server that answered a tiny question in under a second: 28 items after the host's first, and 3 steal rounds. Pi is killed once and the model slowed down for three items on purpose | `SPEECH_URL=http://127.0.0.1:9931 make show-eval ARGS=-real`, with `MODEL_URL` and `MODEL_NAME` |
-| Pedro's first word 0.08 s after an item was due, 1.8 s at worst; 1.7 s after a sale, 2.2 s at worst | The same auction, half of the times below the first figure. After a sale the app's own call plays meanwhile. | The same |
-| 16 of his lines dropped, 67 spoken | The same auction | The same |
-| 28 of 31, first word 0.08 s | The same auction with a stand-in for the model | `SPEECH_URL=http://127.0.0.1:9931 make show-eval`. Without the speech server it reports no first word |
+| Pedro's first line sent to the TV 0.08 s after an item was due, 1.8 s at worst; 1.7 s after a sale, 2.2 s at worst | The same auction, half of the times below the first figure. After a sale the app's own call plays meanwhile. | The same |
+| 67 of his lines sent to the TV, 16 rejected by the line checks | The same auction | The same |
+| 28 of 31, first line sent to the TV after 0.08 s | The same auction with a stand-in for the model | `SPEECH_URL=http://127.0.0.1:9931 make show-eval`. Without the speech server it reports no first word |
 | 37 of 38 requests to Ask Pedro right without thinking, 3.1 s to the action. The wrong one: a bare "forty five" set the asked price instead of asking who bids | Qwen 3.8 27B, one request at a time | `node evals/pi/pedro.mjs -at-once=1 -thinking=off`, with `MODEL_URL` and `MODEL_NAME` |
 | With low thinking 34 of 38 right and 4 too late, 4.4 s, so thinking is off | The same requests at the earlier commit `231c869`; not run again since | `node evals/pi/pedro.mjs -at-once=1 -thinking=low`, with the same two |
 | About 600 clips, no voice bid accepted | The log of the one real, loud party, where the one item opened went unsold after 30 seconds | **Cannot be repeated:** that log is private |
