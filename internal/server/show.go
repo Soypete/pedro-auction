@@ -677,6 +677,9 @@ func (a *Auction) moment(moment string) (f banter.Facts, text, tool string) {
 		return f, fmt.Sprintf("steal_pick. %s won the steal round and now picks a prize that was already handed out. Ask %s to pick: one line, at most 10 words.", leader, leader), ""
 	case momentPayout:
 		f.Payout, f.Numbers = true, []int{s.Payout.PerPerson}
+		if s.Payout.PerPerson == 0 {
+			return f, "payout. The pot is still too small to share, so it stays and grows. Say that cheerfully in one line, at most 10 words, then call payout.", auction.ActPayout
+		}
 		return f, fmt.Sprintf("payout. The pot pays $%d to every player. Say so in one line, at most 10 words, then call payout.", s.Payout.PerPerson), auction.ActPayout
 	case momentChange:
 		f.Payout = true
