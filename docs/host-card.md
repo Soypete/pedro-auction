@@ -12,6 +12,13 @@
 2. Someone shouts. Tap **Names**, tap the bidder, then the price or **+5**.
 3. **Sold!** when the bidding stops. A wrapped item then shows its surprise.
 
+**With Pedro running the auction** (when a model is connected)
+
+1. Tap **Start** once. Pedro opens the other items himself.
+2. Bids work as above. Pedro never takes a bid.
+3. Look at your phone when he asks: payouts, gifts and steals wait for your **Yes**.
+4. To take over, tap **Stop Pedro** or say "Pedro, stop". **Let Pedro run** hands it back.
+
 **When something goes wrong**
 
 - Wrong bid or sale: **Undo**.

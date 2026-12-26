@@ -1,6 +1,6 @@
 # Candy Auctioneer
 
-A party game for a Mac, a TV and a phone. 29 players each get $100 of pretend money and bid on 29 candy prizes. The TV shows the item, the bids and the clock, and the host runs it from a phone. With a speech model, PedroBot calls the auction aloud and can hear bids like "Nora, forty five". With a language model, the host can also ask Pedro for things: "who is winning?"
+A party game for a Mac, a TV and a phone. 29 players each get $100 of pretend money and bid on 29 candy prizes. The TV shows the item, the bids and the clock, and the host runs it from a phone. With a speech model, PedroBot calls the auction aloud and can hear bids like "Nora, forty five". With a language model, Pedro becomes the auctioneer: he opens and introduces the items, reacts to bids and announces steals and payouts. The app keeps the bids, the clock and the money, and the host can stop him at any time.
 
 ![The TV page: Otto leads at $45 for the Licorice Rope](docs/images/tv.png)
 
@@ -50,9 +50,9 @@ make voices
 
 It makes 285 clips, which took 10 minutes here. You can stop it and go on later.
 
-## Add Qwen
+## Add Qwen: Pedro runs the auction
 
-Qwen writes the jokes between bids and powers Ask Pedro. Any OpenAI-compatible server with tool calls should do; this was tested with Qwen 3.8 27B.
+Qwen finds Pedro's words, and picks a tool when you ask him for something. Any OpenAI-compatible server with tool calls should do; this was tested with Qwen 3.8 27B.
 
 | | |
 |---|---|
@@ -74,21 +74,47 @@ llama serve -hf unsloth/Qwen3.8-27B-GGUF -hff Qwen3.8-27B-UD-Q4_K_XL.gguf --no-m
 make up MODEL_URL=http://YOUR-SERVER:8081/v1 MODEL_NAME=qwen3.8-27b
 ```
 
-**From a Kei model profile.** With [Kei](https://docs.haikeilabs.com/quickstart/pi), the address and model name can come from a [model profile](https://docs.haikeilabs.com/kei/runtime/model-profiles) with auth type `none`. Save the runtime credential in `~/.candy-auctioneer/kei.credential` (or set `KEI_CREDENTIAL`) and run `make up`. `MODEL_URL` wins over Kei. The file is mounted read-only; it is not in the image, the container's settings or the logs. `kei-proxy` 0.22.2 takes the credential only from its environment, so at start it is in the environment of that one process, for at most 15 seconds a call, and of no other. The mounted file stays readable to the programs in the container while it runs. To manage profiles, [install the kei CLI](https://docs.haikeilabs.com/kei/get-started/install-the-cli).
+**From a Kei model profile.** With [Kei](https://docs.haikeilabs.com/quickstart/pi), the address and model name can come from a [model profile](https://docs.haikeilabs.com/kei/runtime/model-profiles) with auth type `none`. Save the runtime credential in `~/.candy-auctioneer/kei.credential` (or set `KEI_CREDENTIAL`) and run `make up`. `MODEL_URL` wins over Kei. The file is mounted read-only; it is not in the image, the container's settings or the logs. `kei-proxy` 0.22.2 takes the credential only from its environment, so it is in the environment of that program and of no other: for a moment at start, and then as long as the auction runs, because `kei-proxy serve` stays to check Pi's tools. The mounted file stays readable to the programs in the container while it runs. To manage profiles, [install the kei CLI](https://docs.haikeilabs.com/kei/get-started/install-the-cli).
 
-Kei's only job here is to supply the model profile. It does not check Pi's tool calls.
+With a credential, Kei also checks every tool call of Pi's before it runs. See [Kei and Pi's tools](#kei-and-pis-tools).
 
-If the model or Kei is missing or down, the auction runs without jokes and Ask Pedro.
+Without a model, you run the auction with the buttons or your voice, and there are no jokes.
+
+## How Pedro runs the auction
+
+You open the first item. From then on Pedro does: he opens and introduces each item, reacts to bids now and then, wakes up a quiet room, cheers the winners, and puts payouts on your phone.
+
+- **To take over,** tap **Stop Pedro** or say "Pedro, stop" with the microphone on. He falls silent and the clock pauses. The microphone is closed while he speaks, so say it in a gap, or tap. **Let Pedro run**, or "Pedro, go on", hands it back. **Pause** stops the clock as before.
+- **Money and prizes wait for your Yes,** as before: payouts, gifts, steals, chip-ins and selling early. Going on after a payout waits too, because only you can see that the change is out.
+- **The app checks every sentence before it is spoken.** A name, price or item number that does not fit the moment, a "sold" or "going once" of his own, a hint at a surprise, or an unkind word: the line is dropped. The check is made of word lists, so it stops good lines too, and an odd one can still get through.
+- **The app never waits for him.** Pi is asked for the next item while the TV still celebrates, so that his words are ready. When an item is due and Pi has not opened it after 2.3 seconds, the app does, with its own introduction. The same goes when Pi or the model is down. Names and prices are called from the app's own clips.
+- **Bidders come first.** While Pedro speaks the microphone is closed, so that he cannot bid. During bidding he says a short line at most every six seconds, and none near the end.
+- `make up SHOW=off` keeps the auction in your hands. Pedro then only answers.
+
+`data/decisions.jsonl` lists what Pedro wanted to say or do, and who allowed or stopped it: `tail -20 data/decisions.jsonl`.
 
 ## Pi and the sandbox
 
-Ask Pedro is [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent), pinned, inside the same container. There is nothing more to connect: with a model, `make up` starts it. Tap **Ask Pedro** on the host page and speak to the Mac, or type. For example: "Nora forty five" or "who won item four?" With the microphone on, saying "Pedro" works too.
+Pedro is [Pi](https://www.npmjs.com/package/@earendil-works/pi-coding-agent), pinned, inside the same container. There is nothing more to connect: with a model, `make up` starts it. Pedro also takes requests: tap **Ask Pedro** on the host page and speak to the Mac, or type. For example: "Nora forty five" or "who won item four?" With the microphone on, saying "Pedro" works too.
 
 Pi has only the auction's tools: no shell, files or web. The app checks every action by what it would do: if any balance, the pot, a prize or an unpaid sale would change, it waits for the host's **Yes**. That includes undoing a sale. Undoing a bid does not wait.
 
 `make pi` opens Pi in a terminal, for an auction from `make practice` or `make party`. There it can only look: the app refuses its actions. To ask for an action, use Ask Pedro on the host page. This guards against a model's mistakes, not against other programs on your Mac, which can act as the host.
 
-What each way of running it protects:
+### Kei and Pi's tools
+
+With a Kei credential, `make up` keeps `kei-proxy` running in the container, and the app asks it about every tool call of Pi's. The tools are called `auction.start`, `auction.bid` and so on. Only a clear "allow" lets a call run. A "deny", or no answer, stops it and goes into `data/decisions.jsonl`, and the auction goes on without Pi's help. The app's own rules still apply after Kei's.
+
+**Until Kei knows these tools and a policy allows them, it denies them all.** *Not tried: we tested the check with a stand-in for Kei, and with a real `kei-proxy` that could not reach Kei.*
+
+```sh
+make kei-tools   # writes data/kei-tools.json; needs Node
+kei harness sync --harness custom --manifest data/kei-tools.json
+```
+
+Then allow the tools [with a policy](https://docs.haikeilabs.com/kei/reference/policy-targets) such as `tool:auction.start`. To use Kei for the model only, run `make up KEI_TOOLS=off`. With `MODEL_URL`, Kei takes part only if you also name the file in `KEI_CREDENTIAL`.
+
+### What each way of running it protects
 
 | | Files on the Mac | Network |
 |---|---|---|
@@ -112,24 +138,25 @@ flowchart LR
     subgraph Box["Container"]
       App["Auction app<br/>rules, money, pages"]
       Pi["Pi<br/>auction tools only"]
-      KP["kei-proxy<br/>at start only"]
+      KP["kei-proxy<br/>checks tools"]
     end
   end
   Model["Qwen server<br/>this Mac or another machine"]
-  Kei["Kei<br/>model profile"]
+  Kei["Kei<br/>model profile, policies"]
   App <-->|"live view, short clips"| TV
   Phone <-->|host key| App
   App <-->|"clips and text"| Speech
   App --- Data
-  App -->|"Ask Pedro"| Pi
-  Pi -->|"tools; money waits for Yes"| App
+  App -->|"moments, Ask Pedro"| Pi
+  Pi -->|"words and tools; money waits for Yes"| App
+  App <-->|"may Pi do this?"| KP
   Pi <--> Model
   App <-->|jokes| Model
-  KP <-->|"address and model name"| Kei
+  KP <-->|"model address, policies"| Kei
 ```
 
 **Fast lane:** a name and a price become a bid in plain code, with no language model.
-**Slow lane:** Ask Pedro sends the request to Pi and Qwen, which pick one of the auction's tools.
+**Slow lane:** the app tells Pi what just happened or what the host asked. Pi and Qwen answer with words, one of the auction's tools, or both, and the app checks them.
 
 ## Data privacy
 
@@ -139,12 +166,12 @@ flowchart LR
 - **What is saved.** The app saves these in `data/`, and they stay until you delete it:
   - `party.jsonl` and the `party-*.csv` reports: names and how they sound, prizes, bids, winners and balances. Old auctions are kept as backups.
   - `mic.log`: for each clip, the time, length, how long it took, and the players heard. No audio and no other words.
-  - `pi.log`: each tool Pi used, with names and amounts.
+  - `pi.log`: each tool Pi used, with names and amounts. `decisions.jsonl`: what Pedro said, what was stopped and by whom, but not the words of a stopped line.
   - `host.key`: the key in the phone link. `speech-server.log`: what the speech server prints.
-- **`cache/voice`** is separate from `data/`. It holds only made voices: the auctioneer's clips, with names, and Pedro's spoken answers and jokes.
-- **What the model gets.** Jokes: the public name, clue and state of the item, never a wrapped surprise or a player. Ask Pedro, by button, typing or by calling "Pedro" with the microphone on, and `make pi`: your words as text, the player names and how they sound, the current item and bid, and past winners and prices. Balances go only if Pi opens the people report, which it is told to do only for a question about someone's cash; that report has everyone's. A refusal that names one player's balance, such as a bid above it, can go too. No audio.
+- **`cache/voice`** is separate from `data/`. It holds only made voices: the auctioneer's clips, with names, and Pedro's own lines, answers and jokes.
+- **What the model gets.** When Pedro runs the auction: the item's public name and clue, and the leader or winner with the price. Jokes: the public name, clue and state of the item, never a wrapped surprise or a player. Ask Pedro, by button, typing or by calling "Pedro" with the microphone on, and `make pi`: your words as text, the player names and how they sound, the current item and bid, and past winners and prices. Balances go only if Pi opens the people report, which it is told to do only for a question about someone's cash; that report has everyone's. A refusal that names one player's balance, such as a bid above it, can go too. No audio.
 - **If the model is on another machine,** all of that text goes there, and over plain HTTP anyone on the way can read it. With the model on this Mac, or no model, it stays here.
-- **Kei,** only if you give a credential: `kei-proxy` signs in to Kei with it at start, registers this installation the first time, and reads the profile. The app gives it no names, bids or audio.
+- **Kei,** only if you give a credential: `kei-proxy` signs in to Kei with it at start, registers this installation the first time, reads the profile, and then gets the name of each tool Pi wants to use, without the player or the amount. `kei-proxy` reports these decisions to Kei. The app gives it no names, bids or audio.
 - **The links** that `make up` prints for the phone, the host page and the TV hold a key. The phone's is plain HTTP on your network. **Anyone with one of these links controls the auction.** A browser stays signed in for 7 days. Watching the TV page needs no key, so with `PHONE=1` anyone on the network can watch it.
 - **The container** keeps Pi and the app away from the rest of your files. It does not limit the network, and it does not protect `data/`, which it needs.
 - **Downloads.** The first build and `make speech-model` fetch files from Docker Hub, Debian, npm, Haikei and Hugging Face.
@@ -154,7 +181,7 @@ To forget a party, delete `data/` and `cache/`.
 ## Known limits
 
 - **Loud rooms.** In our tests with computer voices, one clear name at a time was heard right in 145 of 174 clips, and none was taken for someone else. In made-up room noise it was 40 of 72, and when two spoke at once it never got both. **Use the phone's Names buttons in a loud room.** [How this was measured](#how-the-figures-were-measured).
-- **Ask Pedro needs a model server that isn't busy with other work.** It gives up after 12 seconds and says so. Its own timed tests are pending: the server was shared and busy, and nearly all requests timed out.
+- **Pedro needs a model server that isn't busy with other work.** On a slow one the app does most of the talking, and Ask Pedro gives up after 12 seconds and says so. The server in our tests was shared, and on a busier stretch of it the app opened 16 of 31 items.
 - **Exactly 29 players and 29 prizes.** The money rules are built on that.
 - **Names** are one word of 2 to 12 letters. If a name could be two players, it is a tie and the host picks; the app does not guess.
 - After a Mac has slept, podman's clock can be wrong for a while.
@@ -169,6 +196,11 @@ Each is one run on one Mac, in December 2026. Yours will differ a little: the vo
 | 40 of 72 right, 0 wrong | Two names per voice in nine kinds of made-up noise | `go run ./evals/mic -room` |
 | Both names in 0 of 10 | Two voices mixed at equal loudness | `go run ./evals/mic -multi` (also needs FFmpeg) |
 | 44 of 44 typed requests right | Which tool Pi picks for a typed sentence, with Qwen 3.8 27B, on throwaway auctions. Measured before Pi in a terminal became look-only; not run again since | `make pi-evals`, with `MODEL_URL` and `MODEL_NAME` |
+| Pi opened 28 of 31 items, the app the other 3. No wait over 3 seconds | A whole auction with Qwen 3.8 27B on a shared server that was idle: 28 items after the host's first, and 3 steal rounds. Pi is killed once and the model slowed down for three items on purpose | `make show-eval ARGS=-real`, with `MODEL_URL`, `MODEL_NAME` and `SPEECH_URL=http://127.0.0.1:9931` |
+| Pedro's first word 0.08 s after an item was due, 2.3 s at worst; 2.0 s after a sale, 3.1 s at worst | The same auction, half of the times below the first figure. After a sale the app's own call plays meanwhile. Time until the clip was sent to the TV | The same |
+| 21 of his lines dropped, 57 spoken | The same auction | The same |
+| 28 of 31, first word 0.08 s | The same auction with a stand-in for the model | `make show-eval` |
+| 38 of 38 requests to Ask Pedro right without thinking, 3.0 s to the action. With low thinking 34 right and 4 too late, 4.4 s | The same requests one at a time, so thinking is off | `node evals/pi/pedro.mjs -thinking=off` or `-thinking=low` |
 | About 600 clips, no voice bid accepted | The log of the one real, loud party, where the one item opened went unsold after 30 seconds | **Cannot be repeated:** that log is private |
 
 Times for builds, downloads and voice clips are from one Mac too.
