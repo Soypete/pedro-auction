@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strconv"
 	"time"
 )
 
@@ -64,7 +65,14 @@ func (a *Auction) micForPedro(w http.ResponseWriter, r *http.Request, page strin
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	a.SlowLane(text, arrived-int64(diagnostic.clipMS), int64(diagnostic.clipMS))
+	// The page says how long ago the phrase began. The clip alone is shorter: the
+	// silence at its end is cut off.
+	ago, _ := strconv.ParseInt(r.URL.Query().Get("ago"), 10, 64)
+	began := arrived - min(max(ago, int64(diagnostic.clipMS)), marksKeptMS)
+	a.mu.Lock()
+	asked := a.asOfTime(began)
+	a.mu.Unlock()
+	a.SlowLane(text, asked, began, int64(diagnostic.clipMS))
 	w.WriteHeader(http.StatusNoContent)
 }
 

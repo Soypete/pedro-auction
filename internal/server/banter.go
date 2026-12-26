@@ -46,6 +46,7 @@ func (a *Auction) toggleBanter() {
 		return
 	}
 	a.live.on = !a.live.on
+	a.remember()
 	a.live.last = a.now()
 	a.updateBanter()
 	a.host.send(a.hostJSON(), 0)

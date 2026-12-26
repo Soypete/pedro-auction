@@ -238,7 +238,7 @@ func (a *Auction) micRequest(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	text, err := a.mic.client.Transcribe(ctx, b)
 	diagnostic.elapsed = time.Since(start)
-	if err == nil && a.micCurrent(gen) && a.SlowLane(text, c.at, int64(diagnostic.clipMS)) {
+	if err == nil && a.micCurrent(gen) && a.SlowLane(text, c.asked, c.at, int64(diagnostic.clipMS)) {
 		diagnostic.result = "pedro"
 		a.mu.Lock()
 		a.mic.failures = 0

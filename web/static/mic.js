@@ -288,7 +288,7 @@ async function setupMic() {
     const response = await micFetch(url + '?state=' + state, {method:'POST', keepalive:true, redirect:'error', signal:AbortSignal.timeout(5000)});
     if (!response.ok) throw Error();
   }
-  let enabled, ticket, seq, ready, readyTimer, prompting, wasPrompt;
+  let enabled, ticket, askedAt, seq, ready, readyTimer, prompting, wasPrompt;
   function cancelClip() {
     const old = ticket;
     ticket = null;
@@ -391,7 +391,7 @@ async function setupMic() {
   }
   async function send({data}) {
     if (!node || data.generation !== generation || pending || retry || (!live && !asking) || speaking) return;
-    const forPedro = asking;
+    const forPedro = asking, began = askedAt;
     showResult('');
     const registration = ticket;
     ticket = null;
@@ -401,7 +401,7 @@ async function setupMic() {
     try {
       const id = registration && await registration;
       if (pending !== request || (!forPedro && !id)) return;
-      const response = await micFetch(url + (forPedro ? '?pedro=1' : '?clip=' + id), {method:'POST', headers:{'Content-Type':'audio/wav'},
+      const response = await micFetch(url + (forPedro ? '?pedro=1&ago=' + Math.round(Date.now() - began) : '?clip=' + id), {method:'POST', headers:{'Content-Type':'audio/wav'},
         body:wav(data.samples), redirect:'error', signal:request.signal});
       if (pending !== request) return;
       if (!response.ok) {
@@ -448,7 +448,7 @@ async function setupMic() {
         }
         if (event.data.level === undefined) {
           if (event.data.generation !== generation || !enabled) return;
-          if (event.data.start) return asking ? undefined : startClip();
+          if (event.data.start) { askedAt = Date.now(); return asking ? undefined : startClip(); }
           if (event.data.cancel) return cancelClip();
           return send(event);
         }

@@ -153,7 +153,9 @@ func (a *Auction) setShow(on bool) error {
 		return notNow("Pedro does not run this auction")
 	}
 	s.on = on
-	a.newRound(a.now()) // whatever was asked before is over
+	a.pedro.shows++
+	a.newRound() // whatever was asked before is over
+	a.remember()
 	a.decided(Decision{Event: "host", Tool: toolShow, Decision: map[bool]string{true: "started", false: "stopped"}[on], By: byHost})
 	live := slices.Contains([]string{auction.PhaseBidding, auction.PhaseGoingOnce, auction.PhaseGoingTwice}, a.state.Phase)
 	var err error
@@ -577,6 +579,12 @@ func (a *Auction) say(t *turn, c spokenLine) {
 	switch t.request.moment {
 	case momentBid, momentQuiet:
 		group = "chat" // gives way to a bidder who is speaking
+		// The host can change the asked price without an event.
+		f, _, _ := a.moment(t.request.moment)
+		if err := f.Check(c.line); err != nil {
+			a.decided(Decision{Event: t.request.moment, Tool: toolSay, Decision: denied, By: byCheck, Reason: err.Error()})
+			return
+		}
 		if st.DeadlineMS-now-c.length < speakRoomMS {
 			a.decided(Decision{Event: t.request.moment, Tool: toolSay, Decision: denied, By: byApp, Reason: "too little time left"})
 			return
@@ -641,12 +649,12 @@ func (a *Auction) moment(moment string) (f banter.Facts, text, tool string) {
 		return f, fmt.Sprintf("open. Next is item %d: %s. Introduce it in two short sentences, then call start.", lot, item(lot)), tool
 	case momentBid:
 		f.Names, f.MostWord = []string{leader}, bidWords
-		next := auction.HostView(*s, a.now()).MinBid
+		next := a.asked()
 		f.Lot, f.Amount, f.Ask = s.CurrentLot, s.HighBid, next
 		return f, fmt.Sprintf("bid. %s just bid $%d for %s. The next bid is $%d. React and invite others: one line, at most 8 words.", leader, s.HighBid, item(s.CurrentLot), next), ""
 	case momentQuiet:
 		f.MostWord = bidWords
-		next := auction.HostView(*s, a.now()).MinBid
+		next := a.asked()
 		f.Lot, f.Amount, f.Ask = s.CurrentLot, s.HighBid, next
 		if s.HighBidder == "" {
 			return f, fmt.Sprintf("quiet. No bids yet for %s. The first bid is $%d. Make people want it: one line, at most 8 words.", item(s.CurrentLot), next), ""

@@ -54,7 +54,7 @@ const unknown = "unknown"
 // piTools are the tools Pi has, as in pi/tools.json.
 var piTools = []string{"read_state", toolReport, auction.ActStart, auction.ActBid, auction.ActPause, auction.ActResume, auction.ActSold, auction.ActUndo,
 	auction.ActSkip, auction.ActTransfer, auction.ActSettle, auction.ActGift, auction.ActPayout, auction.ActContinue, auction.ActSteal, auction.ActMute,
-	auction.ActUnmute, "toggle_voice_bids", "ask", actToggleBanter, actToggleEffects}
+	auction.ActUnmute, actVoiceBids, actAsk, actToggleBanter, actToggleEffects}
 
 // known keeps the words of a guest or of the model out of a log: of a tool call only
 // a real tool's name, real players, numbers and yes or no are left.

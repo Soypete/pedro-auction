@@ -21,10 +21,11 @@ func (a *Auction) spokenStart(c *capture, text string, w http.ResponseWriter) er
 	if hint {
 		w.Header().Set("X-Mic-Hint", "Say start steal, or use the phone")
 	}
-	if !ok {
+	start := auction.Command{Action: auction.ActStart}
+	if !ok || a.outdated(c.asked, start) {
 		return nil
 	}
-	events, err := auction.Decide(a.state, auction.Command{Action: auction.ActStart}, a.now())
+	events, err := auction.Decide(a.state, start, a.now())
 	if err != nil {
 		return err
 	}

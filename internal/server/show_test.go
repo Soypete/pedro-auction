@@ -261,7 +261,7 @@ func TestStopEndsAQuestion(t *testing.T) {
 	if err := r.a.AskPedro("resume the clock"); err != nil {
 		t.Fatal(err)
 	}
-	if !r.a.SlowLane("Pedro, stop", r.now, 900) {
+	if !r.hears("Pedro, stop", r.now, 900) {
 		t.Fatal("not taken")
 	}
 	if err := r.a.PedroDo(t.Context(), piToken, auction.Command{Action: "resume"}); err == nil {
@@ -547,7 +547,7 @@ func TestPedroLeavesGapsForBidders(t *testing.T) {
 func TestHostTakesOver(t *testing.T) {
 	r := newShow(t, auctioneer)
 	r.act(auction.Command{Action: "start"}, auction.Command{Action: "bid", Player: "ivy", Amount: 20})
-	if !r.a.SlowLane("Pedro, stop.", r.now, 900) {
+	if !r.hears("Pedro, stop.", r.now, 900) {
 		t.Fatal("not heard")
 	}
 	if v := r.view(); v.Show != "off" || !r.a.state.Paused || len(r.pi.asked) != 0 {
@@ -565,8 +565,8 @@ func TestHostTakesOver(t *testing.T) {
 	if r.phase() != auction.PhaseBidding || r.lot() != 2 {
 		t.Fatalf("phase %s after going on", r.phase())
 	}
-	r.a.SlowLane("Hey Pedro, stop", r.now, 900)
-	r.a.SlowLane("Pedro go on", r.now, 900)
+	r.hears("Hey Pedro, stop", r.now, 900)
+	r.hears("Pedro go on", r.now, 900)
 	if r.view().Show != "on" || r.a.state.Paused {
 		t.Fatal("did not go on")
 	}

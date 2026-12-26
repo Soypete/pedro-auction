@@ -91,7 +91,7 @@ func (a *Auction) ledger() banter.Ledger {
 		l.Leader = a.playerName(s.HighBidder)
 	}
 	if s.Phase == auction.PhaseBidding || s.Phase == auction.PhaseGoingOnce || s.Phase == auction.PhaseGoingTwice {
-		l.Ask = auction.HostView(*s, a.now()).MinBid
+		l.Ask, l.Least = a.asked(), auction.HostView(*s, a.now()).MinBid
 	}
 	if s.Payout != nil {
 		l.Payout = s.Payout.PerPerson

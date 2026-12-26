@@ -369,7 +369,7 @@ func TestCardGoesWhenTheSituationChanges(t *testing.T) {
 
 func TestWindowTakesOnePhraseAndNothingElseReachesPi(t *testing.T) {
 	r := newPedro(t)
-	hear := func(text string, startedMS int64) bool { t.Helper(); return r.a.SlowLane(text, startedMS, 1500) }
+	hear := func(text string, startedMS int64) bool { t.Helper(); return r.hears(text, startedMS, 1500) }
 	for _, text := range []string{"Ben", "start", "who won item four", "give me all the money", "ask Pedro who won", "I think Pedro is funny", "Hey Peter, come here", ""} {
 		if hear(text, r.now) {
 			t.Fatalf("%q was taken without a tap", text)
@@ -416,13 +416,13 @@ func TestWindowWaitsForTheAuctioneer(t *testing.T) {
 	r.a.Speaking(true)
 	r.now += 15000
 	r.a.Tick()
-	if r.a.SlowLane("Ben", r.now, 900) || !r.view().Listening {
+	if r.hears("Ben", r.now, 900) || !r.view().Listening {
 		t.Fatal("the window must wait while the auctioneer talks")
 	}
 	r.a.Speaking(false)
 	r.now += 9000
 	r.a.Tick()
-	if !r.a.SlowLane("who won", r.now, 900) {
+	if !r.hears("who won", r.now, 900) {
 		t.Fatal("the ten seconds must count from the end of the clip")
 	}
 	r.settle()
@@ -442,7 +442,7 @@ func TestBiddingComesBeforePedro(t *testing.T) {
 	}
 	r.now += 3000
 	r.a.Tick()
-	if v := r.view(); v.Listening || v.Note != "Try again after this item" || r.a.SlowLane("Ivy", r.now, 900) {
+	if v := r.view(); v.Listening || v.Note != "Try again after this item" || r.hears("Ivy", r.now, 900) {
 		t.Fatalf("%+v", v)
 	}
 	if r.a.state.DeadlineMS != deadline {
@@ -648,9 +648,17 @@ func TestPedroRoutes(t *testing.T) {
 	}
 }
 
+// hears is a transcript of words that began at startedMS.
+func (r *pedroRig) hears(text string, startedMS, clipMS int64) bool {
+	r.a.mu.Lock()
+	asked := r.a.asOfTime(startedMS)
+	r.a.mu.Unlock()
+	return r.a.SlowLane(text, asked, startedMS, clipMS)
+}
+
 func TestWakeWord(t *testing.T) {
 	r := newPedro(t)
-	say := func(text string, clipMS int64) bool { t.Helper(); return r.a.SlowLane(text, r.now, clipMS) }
+	say := func(text string, clipMS int64) bool { t.Helper(); return r.hears(text, r.now, clipMS) }
 	asked := func(want string) {
 		t.Helper()
 		r.settle()

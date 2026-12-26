@@ -15,7 +15,8 @@ type Ledger struct {
 	Lot         int    // the item on the block, or 0
 	Item        string // its name
 	Leader      string
-	Bid, Ask    int
+	Bid         int
+	Ask, Least  int // the asked price, and the lowest bid the rules take
 	Pot, Payout int
 	Sales       []Sale
 }
@@ -35,7 +36,8 @@ var (
 	won     = regexp.MustCompile(`\b(won|wins|got|gets|bought|took|has|owns|went to|stole|sold)\b`)
 	potWord = regexp.MustCompile(`\bpot\b`)
 	payWord = regexp.MustCompile(`\b(payout|pays?|each|everyone|everybody|every player)\b`)
-	askWord = regexp.MustCompile(`\b(next bid|minimum|at least|asking)\b`)
+	askWord = regexp.MustCompile(`\b(next bid|minimum|at least|lowest|asking|asked)\b`)
+	least   = regexp.MustCompile(`\b(minimum|at least|lowest)\b`)
 	negated = regexp.MustCompile(`\b(not|never|no|nobody|none|neither|nor)\b|n't\b`)
 	state   = regexp.MustCompile(`\b(paused|running|open|closed|over|started|muted|steal|stole)\b`)
 	ending  = regexp.MustCompile(`[.!?]+(\s+|$)`)
@@ -97,7 +99,11 @@ func (l Ledger) shows(sentence string) bool {
 	case pay:
 		return !lead && !sale && l.Payout > 0 && fits("", 0, "", l.Payout)
 	case ask:
-		return !sale && l.Ask > 0 && fits(l.Item, l.Lot, "", l.Ask)
+		price := l.Ask
+		if claims(least) {
+			price = l.Least
+		}
+		return !sale && price > 0 && fits(l.Item, l.Lot, "", price)
 	case lead && !sale:
 		return l.Leader != "" && len(players) == 1 && fits(l.Item, l.Lot, l.Leader, l.Bid)
 	case sale && !lead:

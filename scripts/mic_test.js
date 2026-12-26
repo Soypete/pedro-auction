@@ -14,6 +14,7 @@ test('TV mic reports idle, playback, checking and temporary results', async () =
   const elements = [button,label,meter];
   const timers = new Map();
   let node, finish;
+  const urls = [];
   const page = {
     window, location: {hostname: '127.0.0.1', search: ''}, URLSearchParams,
     document: {createElement: () => elements.shift(), body: {appendChild() {}}},
@@ -21,8 +22,8 @@ test('TV mic reports idle, playback, checking and temporary results', async () =
     setTimeout(fn, ms) { timers.set(ms, fn); return ms; },
     clearTimeout(ms) { timers.delete(ms); },
     setInterval() {}, clearInterval() {},
-    fetch: async (_, options) => options?.body
-      ? new Promise(resolve => { finish = result => resolve({ok: true, headers: new Headers({'X-Mic-Result': result})}); })
+    fetch: async (url, options) => options?.body
+      ? urls.push(url) && new Promise(resolve => { finish = result => resolve({ok: true, headers: new Headers({'X-Mic-Result': result})}); })
       : {ok: true, headers:new Headers({'X-Mic-Clip':'7'})},
     navigator: {mediaDevices: {getUserMedia: async () => ({getAudioTracks: () => [{}], getTracks: () => []})}},
     AudioContext: class {
@@ -69,6 +70,17 @@ test('TV mic reports idle, playback, checking and temporary results', async () =
     timers.get(3000)();
     status('Mic on · listening');
   }
+  // A phrase for Pedro says how long ago it began.
+  room.dispatchEvent(Object.assign(new Event('pedro'), {data: JSON.stringify({listening: true})}));
+  node.port.onmessage({data:{...node.state, start:true}});
+  await new Promise(done => setTimeout(done, 40));
+  const asked = node.port.onmessage({data: {...node.state, samples: new Float32Array(320)}});
+  await new Promise(setImmediate);
+  const ago = Number(new URL(urls.at(-1), 'http://tv').searchParams.get('ago'));
+  assert.ok(urls.at(-1).includes('?pedro=1') && ago >= 39 && ago < 5000, urls.at(-1));
+  finish('no-name');
+  await asked;
+  room.dispatchEvent(Object.assign(new Event('pedro'), {data: JSON.stringify({listening: false})}));
   phase('ready');
   status('Mic on · tap Next to start');
   await button.onclick();

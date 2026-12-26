@@ -15,6 +15,7 @@ type capture struct {
 	at               int64
 	amount, revision int
 	automatic        bool
+	asked            asOf // for commands; a name counts by revision and amount
 }
 
 const graceMS = 2500
@@ -30,6 +31,7 @@ func (a *Auction) setAsk(n int) error {
 	if n != a.asked() {
 		a.mic.revision++
 		a.mic.ask = n
+		a.remember()
 		a.host.send(a.hostJSON(), 0)
 		a.room.send(a.roomJSON(), 0)
 	}
@@ -64,7 +66,7 @@ func (a *Auction) beginCapture(seq int) *capture {
 		return nil
 	}
 	m.serial++
-	c := &capture{ready: ready, id: strconv.Itoa(m.serial), at: now, revision: m.revision, amount: a.asked(), automatic: !a.state.Manual && seq > 0 && seq >= m.changed && seq <= a.state.Seq}
+	c := &capture{ready: ready, id: strconv.Itoa(m.serial), at: now, revision: m.revision, amount: a.asked(), asked: a.asOf(), automatic: !a.state.Manual && seq > 0 && seq >= m.changed && seq <= a.state.Seq}
 	m.clip = c
 	return c
 }

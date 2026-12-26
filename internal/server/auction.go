@@ -80,6 +80,7 @@ func New(log EventLog, history []auction.Event, setup Setup, now func() int64) (
 	if err := a.seat(a.state.Players); err != nil {
 		return nil, err
 	}
+	a.remember()
 	return a, a.commit(auction.Restart(a.state, now()))
 }
 
@@ -110,6 +111,8 @@ func (a *Auction) Do(c auction.Command) error {
 }
 
 const (
+	actAsk           = "ask"
+	actVoiceBids     = "toggle_voice_bids"
 	actToggleBanter  = "toggle_banter"
 	actToggleEffects = "toggle_effects"
 )
@@ -117,7 +120,7 @@ const (
 // do is Do for a caller that holds mu.
 func (a *Auction) do(c auction.Command) error {
 	a.cancelPrompt()
-	if c.Action == "ask" {
+	if c.Action == actAsk {
 		return a.setAsk(c.Amount)
 	}
 	if c.Action == actToggleBanter {
@@ -127,6 +130,7 @@ func (a *Auction) do(c auction.Command) error {
 	if c.Action == actToggleEffects {
 		// Not saved: a restart turns the TV's sound effects back on.
 		a.effectsOff = !a.effectsOff
+		a.remember()
 		a.host.send(a.hostJSON(), 0)
 		a.room.send(a.roomJSON(), a.state.Seq-1)
 		return nil
@@ -142,9 +146,9 @@ func (a *Auction) do(c auction.Command) error {
 // and the switches for jokes and effects have none: they are not in the log.
 func (a *Auction) decide(c auction.Command) ([]auction.Event, error) {
 	switch c.Action {
-	case "toggle_voice_bids":
+	case actVoiceBids:
 		return []auction.Event{{Type: auction.EvVoiceMode, Seq: a.state.Seq + 1, TimeMS: a.now(), Manual: !a.state.Manual}}, nil
-	case "ask", actToggleBanter, actToggleEffects:
+	case actAsk, actToggleBanter, actToggleEffects:
 		return nil, nil
 	}
 	return auction.Decide(a.state, c, a.now())
@@ -204,6 +208,7 @@ func (a *Auction) commit(events []auction.Event) error {
 		a.state = auction.Apply(a.state, ev)
 		a.moved(ev)
 		a.micChanged(ev)
+		a.remember()
 		a.dropStaleCard()
 		a.showEvent(ev)
 		a.host.send(a.hostJSON(), 0)

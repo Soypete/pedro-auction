@@ -62,7 +62,9 @@ type pedro struct {
 	private bool // the answer is for the phone only
 
 	speech speech
-	round  round
+	round  int // see asOf
+	shows  int
+	marks  []mark
 }
 
 // askWindow is the time in which the next phrase belongs to Pedro.
@@ -245,17 +247,22 @@ func (a *Auction) clearPedro() {
 
 // SlowLane is the mic's way to Pedro. It is called with every transcript, before
 // names and commands are looked for, and says whether the clip was for Pedro. It
-// returns at once. Only two things are: the first phrase that began after a tap on
+// returns at once; asked is the auction when the recording started, and what was
+// said counts for that one. Only two things are for him: the first phrase that began after a tap on
 // Ask Pedro, and a phrase that starts with his name.
-func (a *Auction) SlowLane(text string, startedMS, clipMS int64) bool {
+func (a *Auction) SlowLane(text string, asked asOf, startedMS, clipMS int64) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.pedro.agent == nil {
 		return false
 	}
 	if stop, resume := listen.RunShow(text); a.show.enabled && (stop || resume && !a.pedro.wakeOff) {
-		// At once, without asking Pi, whatever he is doing.
-		if err := a.setShow(resume); err != nil {
+		// At once, without asking Pi, whatever he is doing. "Stop" holds whatever else
+		// has happened, unless somebody has used the same button since.
+		if asked.shows != a.pedro.shows || resume && asked.round != a.pedro.round {
+			a.pedro.note = movedOn
+			a.tellPedro()
+		} else if err := a.setShow(resume); err != nil {
 			a.pedro.note = "The clock did not change. Use the buttons"
 			a.tellPedro()
 		}
@@ -270,7 +277,6 @@ func (a *Auction) SlowLane(text string, startedMS, clipMS int64) bool {
 			a.pedro.note = err.Error()
 			a.tellPedro()
 		} else {
-			asked := a.heardAt(startedMS)
 			if w.prefix != "" {
 				asked = w.asked
 			}
@@ -298,11 +304,11 @@ func (a *Auction) SlowLane(text string, startedMS, clipMS int64) bool {
 		a.clearPedro()
 		a.pedro.window = &askWindow{fromMS: now, untilMS: now + askWindowMS}
 		if !alone {
-			a.pedro.window.prefix, a.pedro.window.asked, a.pedro.heard = text, a.heardAt(startedMS), text
+			a.pedro.window.prefix, a.pedro.window.asked, a.pedro.heard = text, asked, text
 		}
 		a.tellPedro()
 	default:
-		a.startPedro(text, a.heardAt(startedMS))
+		a.startPedro(text, asked)
 	}
 	return true
 }
@@ -530,7 +536,7 @@ func (a *Auction) pedroMay(token string, c auction.Command) (*request, error) {
 	case req.turn != nil && c.Action != req.tool:
 		err = notNow("The auctioneer may not do that now")
 	case a.outdated(req.asked, c):
-		err = notNow("The auction has moved on since that was asked. Ask again")
+		err = notNow(movedOn)
 		req.stopped, req.outcome = true, err.Error()
 	case req.stopped || req.actions >= mostActions:
 		err = notNow("Nothing more in this request. Tell the host")
@@ -555,6 +561,8 @@ func (a *Auction) decidedDo(req *request, c auction.Command, err error) {
 	}
 	a.decided(d)
 }
+
+const movedOn = "The auction has moved on since that was asked. Ask again"
 
 const keiSaysNo = "Kei does not let Pedro do that. "
 
