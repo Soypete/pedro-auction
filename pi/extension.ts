@@ -1,4 +1,5 @@
-// Pi extension: every button of the host's phone as one typed tool.
+// Pi extension: every button of the host's phone as one typed tool. The app decides
+// what each may do; in a terminal only the two that read are here.
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { readFileSync } from "node:fs";
 import { Auction, brief } from "./auction.ts";
@@ -14,7 +15,9 @@ export default function (pi: ExtensionAPI) {
   const token = process.env.PEDRO_TOKEN;
   const auction = new Auction(process.env.AUCTION_URL ?? "http://127.0.0.1:8080", token);
   const tools: Tool[] = JSON.parse(file("./tools.json"));
-  const prompt = file("./prompt.md") + (token ? file("./pedro.md") : "");
+  // In a terminal Pi only looks. evals/pi/run.mjs scores all the tools on throwaway auctions.
+  const looksOnly = !token && !process.env.PI_EVAL;
+  const prompt = looksOnly ? file("./look.md") : file("./prompt.md") + (token ? file("./pedro.md") : "");
   const turn = new Turn();
 
   const model = process.env.MODEL_NAME!;
@@ -56,6 +59,7 @@ export default function (pi: ExtensionAPI) {
   };
 
   for (const tool of tools) {
+    if (looksOnly && !tool.name.startsWith("read_")) continue;
     pi.registerTool({
       name: tool.name,
       label: tool.name,

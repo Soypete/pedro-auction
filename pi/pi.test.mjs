@@ -34,7 +34,8 @@ test("only this computer is ever called", () => {
 });
 
 // load runs the extension against a stand-in app.
-async function load(t, reply, token) {
+async function load(t, reply, token, all = true) {
+  if (all) process.env.PI_EVAL = "1"; else delete process.env.PI_EVAL;
   const posts = [];
   if (token) process.env.PEDRO_TOKEN = token; else delete process.env.PEDRO_TOKEN;
   const app = http.createServer(async (req, res) => {
@@ -59,9 +60,15 @@ test("every listed tool is registered and posts its own action to the phone's ro
   const actions = listed.filter((n) => !n.startsWith("read_"));
   for (const name of actions) await pi.call(name, name === "bid" ? { player: " Ben", amount: 25 } : {});
   assert.deepEqual(pi.posts.map((p) => p.body.action), actions);
-  assert.ok(pi.posts.every((p) => p.url === "/api/host/action" && !p.headers.cookie && !p.headers.authorization));
+  assert.ok(pi.posts.every((p) => p.url === "/api/host/action" && !p.headers.cookie && !p.headers.authorization && p.headers["x-pedro-token"] === "terminal"));
   assert.deepEqual(pi.posts.find((p) => p.body.action === "bid").body, { action: "bid", player: "ben", amount: 25 });
   assert.match((await pi.call("read_state")).content[0].text, /"phase":"ready"/);
+});
+
+test("in a terminal Pi can only look", async (t) => {
+  const pi = await load(t, (res) => res.end('{"ok":true}'), undefined, false);
+  assert.deepEqual([...pi.tools.keys()], ["read_state", "read_report"]);
+  assert.match((await pi.on.before_agent_start()).systemPrompt, /cannot change anything/);
 });
 
 test("the app's refusal reaches Pi word for word and is not retried", async (t) => {

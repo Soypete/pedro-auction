@@ -1,6 +1,6 @@
 #!/bin/bash
-# Type to Pi to run the auction that is already open. Optional: nothing else
-# starts this or depends on it. Extra arguments go to pi.
+# Runs Pi. For the app it is Pedro; typed by a person (make pi) it can only look
+# at the auction that is already open. Extra arguments go to pi.
 set -eu
 cd "$(dirname "$0")/.."
 root=$PWD

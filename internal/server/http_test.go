@@ -58,7 +58,7 @@ func TestCrossOriginActionsAreRejected(t *testing.T) {
 func TestBadRequests(t *testing.T) {
 	p := newParty(t)
 	for _, body := range []string{"", "nope", `{"amount":"5"}`, `{"action":"` + strings.Repeat("x", 5000) + `"}`} {
-		resp, err := http.Post(p.web.URL+"/api/host/action", "application/json", strings.NewReader(body))
+		resp, err := postAction(p.web.URL, strings.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -100,7 +100,7 @@ func TestStuckPagesDoNotBlock(t *testing.T) {
 	go func() {
 		defer close(done)
 		for range 1000 { // several MB per page, more than the sockets hold
-			resp, err := http.Post(p.web.URL+"/api/host/action", "application/json", bytes.NewReader([]byte(`{"action":"mute"}`)))
+			resp, err := postAction(p.web.URL, bytes.NewReader([]byte(`{"action":"mute"}`)))
 			if err != nil {
 				t.Error(err)
 				return

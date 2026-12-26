@@ -27,6 +27,8 @@ const (
 	codeNotSaved    = "not_saved"
 )
 
+const onlyHostPage = "Actions are only accepted from the host page"
+
 // Handler serves the pages in static (host.html, room.html and what they load)
 // and the API for a. Other computers need the key for every host route; the room
 // routes and the static files are open to everyone on the network.
@@ -46,7 +48,7 @@ func Handler(a *Auction, static fs.FS, access Access) http.Handler {
 	a.mu.Unlock()
 	sameOrigin := http.NewCrossOriginProtection()
 	sameOrigin.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		refuse(w, http.StatusForbidden, codeCrossOrigin, "Actions are only accepted from the host page")
+		refuse(w, http.StatusForbidden, codeCrossOrigin, onlyHostPage)
 	}))
 
 	// Every host route belongs in here, behind the key.
@@ -145,10 +147,14 @@ func hostAction(a *Auction) http.HandlerFunc {
 }
 
 // perform sends an action the right way: Pi's carry its token, and the tap on a
-// card runs the stored action, whatever the body says.
+// card runs the stored action, whatever the body says. A browser names the page it
+// comes from in every POST; anything else, such as a Pi without its token, may not act.
 func perform(a *Auction, r *http.Request, c auction.Command) error {
 	if token := r.Header.Get(TokenHeader); token != "" {
 		return a.PedroDo(token, c)
+	}
+	if r.Header.Get("Origin") == "" && r.Header.Get("Sec-Fetch-Site") == "" {
+		return &auction.APIError{Code: codeCrossOrigin, Message: onlyHostPage}
 	}
 	if card := r.URL.Query().Get("card"); card != "" {
 		id, err := strconv.Atoi(card)

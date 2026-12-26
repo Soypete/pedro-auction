@@ -10,9 +10,10 @@ export class Auction {
   #base: URL;
   #headers: Record<string, string>;
 
-  // With a token the app treats every call as Pedro's and limits what it may do.
-  constructor(base: string, token?: string) {
-    this.#headers = token ? { "X-Pedro-Token": token } : {};
+  // The token marks every call as Pi's. The app lets only the Pi it started act,
+  // within one request; any other may only look.
+  constructor(base: string, token = "terminal") {
+    this.#headers = { "X-Pedro-Token": token };
     this.#base = new URL(base);
     if (this.#base.protocol !== "http:" || this.#base.hostname !== "127.0.0.1") {
       throw new Error("AUCTION_URL must be http://127.0.0.1:<port>");

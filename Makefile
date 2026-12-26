@@ -29,7 +29,7 @@ practice practice-resume party party-new:
 	@./scripts/party.sh $@
 pi-install: ## Install the pinned Pi for running directly on this Mac
 	cd pi && npm ci --omit=dev --ignore-scripts --no-audit --no-fund
-pi: ## Type to Pi in the terminal, for an auction from make practice or make party
+pi: ## Ask Pi about an auction from make practice or make party; it can only look
 	@./scripts/pi.sh
 
 # --- Tests. None of them plays a sound.

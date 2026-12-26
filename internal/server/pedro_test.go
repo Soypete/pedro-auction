@@ -589,6 +589,23 @@ func TestPedroRoutes(t *testing.T) {
 		h.ServeHTTP(w, req)
 		return w.Code, w.Body.String()
 	}
+	// Only the page and the Pi that the app started may act.
+	for name, change := range map[string]func(*http.Request){
+		"a program that names no page": func(q *http.Request) { q.Header.Del("Origin") },
+		"Pi in a terminal":             func(q *http.Request) { q.Header.Set(TokenHeader, "terminal") },
+		"a terminal Pi, card tap":      func(q *http.Request) { q.Header.Set(TokenHeader, "terminal"); q.URL.RawQuery = "card=1&answer=yes" },
+	} {
+		seq := r.a.state.Seq
+		for _, act := range acceptedActions(t) {
+			req := localRequest("POST", "/api/host/action", strings.NewReader(`{"action":"`+act+`"}`))
+			change(req)
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, req)
+			if w.Code != http.StatusConflict || r.a.state.Seq != seq || r.a.effectsOff {
+				t.Fatalf("%s did %s: %d %s", name, act, w.Code, w.Body)
+			}
+		}
+	}
 	const here, phone = "127.0.0.1:5", "192.168.50.9:5"
 	for _, path := range []string{"/api/host/ask", "/api/host/report/items", "/api/room/speaking?on=1"} {
 		method := "POST"

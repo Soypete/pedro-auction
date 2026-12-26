@@ -18,14 +18,17 @@ const cases = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "cases.j
 
 if (!cases.length) { console.error("No case matches."); process.exit(1); }
 
-// record passes everything on to the auction and keeps the actions.
+// record passes everything on to the auction and keeps the actions. It stands in
+// for the host page: a Pi in a terminal may not act, and this scores what it picks.
 async function record(port) {
   const sent = [];
   const server = http.createServer(async (req, res) => {
     let body = "";
     for await (const chunk of req) body += chunk;
     const action = req.url === "/api/host/action" ? JSON.parse(body) : null;
-    const up = http.request({ host: "127.0.0.1", port, path: req.url, method: req.method, headers: { ...req.headers, host: `127.0.0.1:${port}` } }, (r) => {
+    const headers = { ...req.headers, host: `127.0.0.1:${port}`, origin: `http://127.0.0.1:${port}` };
+    delete headers["x-pedro-token"];
+    const up = http.request({ host: "127.0.0.1", port, path: req.url, method: req.method, headers }, (r) => {
       if (action) sent.push({ action, status: r.statusCode });
       res.writeHead(r.statusCode, r.headers);
       r.pipe(res);
@@ -41,7 +44,7 @@ async function record(port) {
 function runPi(url, say, home) {
   return new Promise((resolve) => {
     const child = spawn(path.join(root, "scripts/pi.sh"), ["--mode", "json", "-p", ...[say].flat()],
-      { env: { ...process.env, AUCTION_URL: url, AUCTION_PI_HOME: home }, stdio: ["ignore", "pipe", "pipe"] });
+      { env: { ...process.env, AUCTION_URL: url, AUCTION_PI_HOME: home, PI_EVAL: "1" }, stdio: ["ignore", "pipe", "pipe"] });
     children.add(child);
     let out = "", err = "";
     child.stdout.on("data", (d) => { out += d; });

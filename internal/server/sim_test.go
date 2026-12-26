@@ -291,10 +291,21 @@ func (p *party) catchUp() {
 
 type action map[string]any
 
+// postAction sends a host action as the host page does.
+func postAction(url string, body io.Reader) (*http.Response, error) {
+	req, err := http.NewRequest("POST", url+"/api/host/action", body)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", url)
+	return http.DefaultClient.Do(req)
+}
+
 func (p *party) post(body action) (int, string) {
 	p.t.Helper()
 	data, _ := json.Marshal(body)
-	resp, err := http.Post(p.web.URL+"/api/host/action", "application/json", bytes.NewReader(data))
+	resp, err := postAction(p.web.URL, bytes.NewReader(data))
 	if err != nil {
 		p.t.Fatal(err)
 	}

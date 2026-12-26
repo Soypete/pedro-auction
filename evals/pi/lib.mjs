@@ -82,7 +82,7 @@ export async function toGift(dir) {
 
 
 export async function post(base, route, body) {
-  const res = await fetch(base + route, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetch(base + route, { method: "POST", headers: { Origin: base, "Content-Type": "application/json" }, body: JSON.stringify(body) });
   return res.json();
 }
 

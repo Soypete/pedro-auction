@@ -91,6 +91,11 @@ func (n *network) want(status int, resp *http.Response) {
 	}
 }
 
+var (
+	own  = header("Origin", "http://"+laptop) // as the host page's own requests
+	here = header("Origin", "http://127.0.0.1:8080")
+)
+
 var hostRoutes = []struct{ method, path string }{
 	{"GET", "/host"}, {"GET", "/api/host/events"}, {"POST", "/api/host/action"}, {"GET", "/api/host/anything"},
 }
@@ -104,8 +109,8 @@ func TestHostRoutesNeedTheKeyFromTheNetwork(t *testing.T) {
 		n.want(403, n.ask(kid, route.method, route.path, header("X-Forwarded-For", "127.0.0.1"), header("X-Real-IP", "127.0.0.1"), header("Forwarded", "for=127.0.0.1")))
 	}
 	for _, route := range hostRoutes[:3] {
-		n.want(200, n.ask("127.0.0.1:50000", route.method, route.path))
-		n.want(200, n.ask(phone, route.method, route.path, cookie(n.key)))
+		n.want(200, n.ask("127.0.0.1:50000", route.method, route.path, here))
+		n.want(200, n.ask(phone, route.method, route.path, cookie(n.key), own))
 	}
 	for _, route := range hostRoutes[:3] {
 		n.want(403, n.ask(kid, route.method, route.path, cookie(n.key[:21]+"!")))
@@ -124,7 +129,6 @@ func TestPhoneLogin(t *testing.T) {
 	if !c.HttpOnly || c.SameSite != http.SameSiteLaxMode || c.MaxAge <= 0 {
 		t.Errorf("cookie is %+v", c)
 	}
-	own := header("Origin", "http://"+laptop)
 	n.want(200, n.ask(phone, "GET", "/host", cookie(c.Value)))
 	n.want(200, n.ask(phone, "POST", "/api/host/action", cookie(c.Value), own))
 	n.want(403, n.ask(phone, "POST", "/api/host/action", cookie(c.Value), header("Origin", "http://evil.example")))
@@ -155,7 +159,7 @@ func TestWrongKeysAreLimitedPerAddress(t *testing.T) {
 func TestRoomIsOpenAndNeverLeaks(t *testing.T) {
 	t.Parallel()
 	n := newNetwork(t)
-	n.want(200, n.ask("127.0.0.1:50000", "POST", "/api/host/action"))
+	n.want(200, n.ask("127.0.0.1:50000", "POST", "/api/host/action", here))
 	for _, path := range []string{"/room", "/static/a.js", "/api/room/events"} {
 		resp := n.ask(kid, "GET", path)
 		n.want(200, resp)
@@ -245,7 +249,6 @@ func TestPhoneRecovery(t *testing.T) {
 			r.ContentLength = int64(len(body))
 		}
 	}
-	own := header("Origin", "http://"+laptop)
 	foreign := header("Origin", "http://other.example")
 	checkPage := func(resp *http.Response, status int, text string) {
 		t.Helper()
