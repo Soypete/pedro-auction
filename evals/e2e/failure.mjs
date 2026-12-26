@@ -2,13 +2,35 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { execFileSync } from 'node:child_process';
 import { Party, assert, check, until, sleep } from './harness.mjs';
-import { mic, speak } from './audio.mjs';
+
+// A second of quiet noise in the TV page's format. The test sends it itself, so
+// nothing here depends on the browser hearing speech.
+function clip() {
+  const samples = 16000, wav = Buffer.alloc(44 + samples * 2);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(16000, 24);
+  wav.writeUInt32LE(32000, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(samples * 2, 40);
+  for (let i = 0; i < samples; i++) wav.writeInt16LE(((i * 7919) % 401) - 200, 44 + i * 2);
+  return wav;
+}
 
 export async function failure() {
   const hits = [];
+  const speech = '/v1/audio/transcriptions';
+  let held = null; // a speech request that hangs until the test drops it
   const dead = createServer(req => {
     hits.push(req.url);
-    req.socket.destroy();
+    if (req.url === speech) held = req.socket;
+    else req.socket.destroy();
   });
   dead.listen(0, '127.0.0.1');
   await once(dead, 'listening');
@@ -36,17 +58,32 @@ export async function failure() {
     await advance();
   });
   await check('C Speech recognition dead', async () => {
-    await tv.tap(mic);
+    const send = (query, body) =>
+      fetch(p.base + '/api/mic?' + query, {
+        method: 'POST',
+        headers: { Origin: p.base, 'X-Mic-Page': 'e2e', 'Content-Type': 'audio/wav' },
+        body,
+        signal: AbortSignal.timeout(8000)
+      });
+    assert.equal((await send('state=claim')).status, 204);
     await phone.wait("state.mic==='on'");
+    const wav = clip();
     for (let i = 1; i <= 3; i++) {
-      await speak(tv, ['Samantha-bare-Ben']);
-      await until(
-        () => hits.filter(x => x === '/v1/audio/transcriptions').length === i,
-        'STT request ' + i
-      );
+      const id = (await send('state=start&seq=' + p.events().length)).headers.get('X-Mic-Clip');
+      assert.ok(id, 'the app took no clip ' + i);
+      const reply = send('clip=' + id, wav);
+      await until(() => held, 'speech request ' + i);
+      await advance(); // while the speech server hangs
+      held.destroy();
+      held = null;
+      assert.equal((await reply).status, 503);
     }
-    await tv.wait('document.body.innerText.match(/retry|unavailable/i)');
+    assert.equal(hits.filter(x => x === speech).length, 3);
+    await phone.wait("state.mic==='unavailable'");
     await advance();
+    await phone.wait("state.mic==='on'", 8000); // it tries again by itself
+    await advance();
+    assert.equal((await send('state=off')).status, 204);
   });
   await check('C Kill this auction’s Pi process', async () => {
     await phone.wait('state.pedro?.ready');
@@ -88,7 +125,7 @@ export async function failure() {
     await network(true);
     await phone.wait("!$('conn-banner').classList.contains('hidden')");
     await sleep(1200);
-    await p.act('bid', { player: 'ben', amount: 60 });
+    await p.act('bid', { player: 'ben', amount: 20 + 5 * n });
     await tv.wait("state.high_bidder==='ben'");
     assert.notEqual((await phone.state()).high_bidder, 'ben');
     await network(false);

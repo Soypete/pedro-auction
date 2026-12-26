@@ -26,19 +26,23 @@ export async function kill(child) {
   child.kill('SIGKILL');
   await gone;
 }
+// Chrome keeps writing until it has gone, so its folder goes last.
+const clean = () => fs.rmSync(tmp, { force: true, recursive: true, maxRetries: 20, retryDelay: 100 });
 process.on('exit', () => {
   for (const p of children) p.kill('SIGKILL');
-  fs.rmSync(tmp, { force: true, recursive: true });
+  clean();
 });
 for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => process.exit(1));
 
-export function finish() {
+export async function finish() {
   console.log('Check                                           Result   Time');
   for (const [label, err, time] of rows) {
     console.log(
       label.padEnd(48) + (err ? 'FAIL' : 'pass').padEnd(9) + time + 's' + (err ? '  ' + err : '')
     );
   }
+  await Promise.all([...children].map(kill));
+  clean();
   process.exit(rows.some(r => r[1]) ? 1 : 0);
 }
 export async function check(label, fn) {

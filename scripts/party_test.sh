@@ -48,7 +48,7 @@ STUB
 /bin/cat > candy-auctioneer <<'STUB'
 #!/bin/bash
 echo "$*" > app.args
-sleep 0.1
+for _ in 1 2 3 4 5 6 7 8 9 10; do sleep 0.1; [[ ! -s awake.args ]] || break; done # on a busy Mac
 if [[ -f interrupt ]]; then
   trap 'echo stopped > app.stopped; exit 0' TERM
   kill -INT "$PPID"

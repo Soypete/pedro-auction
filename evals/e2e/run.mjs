@@ -25,4 +25,4 @@ function run(id) {
 await Promise.allSettled([run('A').finally(() => run('D')), run('B'), run('C')]);
 
 clearTimeout(timeout);
-finish();
+await finish();

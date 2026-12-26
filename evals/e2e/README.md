@@ -28,7 +28,9 @@ The bidder WAVs come from evals/mic. The test never opens a hardware mic.
   and reconciles CSV rows with the live state received by both pages.
   Player balances are private, so the TV must omit them.
 - C drops actual HTTP connections on a temporary listener, kills only the
-  test app's Pi child, reloads the TV and disconnects the phone in Chrome.
+  test app's Pi child, reloads the TV and disconnects the phone in Chrome. For
+  a dead speech server it uploads fixed clips itself and bids while each one
+  hangs; hearing speech in the browser is part A's job.
 
 The table includes scenario totals. A failed prerequisite stops dependent
 steps in that scenario. Independent scenarios keep running. Any failure
