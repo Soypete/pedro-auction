@@ -462,6 +462,19 @@ func (a *Auction) PedroDo(ctx context.Context, token string, c auction.Command) 
 		return err
 	}
 	a.mu.Lock()
+	var due chan struct{}
+	if req.turn != nil {
+		due = req.turn.due
+	}
+	a.mu.Unlock()
+	if due != nil { // Pi is early
+		select {
+		case <-due:
+		case <-ctx.Done():
+			return notNow("That request is over")
+		}
+	}
+	a.mu.Lock()
 	defer a.mu.Unlock()
 	if now, err := a.pedroMay(token, c); err != nil {
 		return err

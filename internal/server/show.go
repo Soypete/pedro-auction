@@ -22,6 +22,8 @@ import (
 
 const (
 	lateMS    = 2300 // Pi's time for one moment; then the app does it
+	leadMS    = 3500 // before an item is due Pi is asked for it, so his words are ready
+	cheerMS   = 3500 // for a cheer: the app has already called the sale
 	noHurryMS = 8000 // for a moment where only the phone waits
 	callMS    = 2000 // the app's own call after an event, about
 	introMS   = 2800 // after an item was due, its first word must be on its way
@@ -74,8 +76,9 @@ type show struct {
 	begun   bool // the host has opened the first item of this run
 	turn    *turn
 
-	openAt  int64 // when the next item is due
-	askAt   int64 // when another moment is due, and which
+	openAt  int64  // when the next item is due
+	noOpen  string // why Pi will not open it; the app does when it is due
+	askAt   int64  // when another moment is due, and which
 	askFor  string
 	lineEnd int64 // about when Pedro's last line ends
 	crowd   int   // lines in the quiet moments of this item
@@ -97,7 +100,8 @@ type turn struct {
 	writing string // the sentence that is not finished yet
 	lines   int
 	blocked bool
-	acting  bool // its own start is being carried out
+	due     chan struct{} // set while Pi is early: his start waits until it is closed
+	acting  bool          // its own start is being carried out
 	acted   bool
 	over    bool // nothing of it may be spoken or done any more
 	said    bool
@@ -164,7 +168,7 @@ func (a *Auction) setShow(on bool) error {
 		}
 	} else {
 		a.dropTurn()
-		s.openAt, s.askAt, s.introBy = 0, 0, 0
+		s.openAt, s.askAt, s.introBy, s.noOpen = 0, 0, 0, ""
 		a.pedro.window = nil
 		if r := a.pedro.request; r != nil {
 			r.cancelled = true // it may not start the clock again, or answer
@@ -184,8 +188,17 @@ func (a *Auction) setShow(on bool) error {
 func (a *Auction) dropTurn() {
 	if t := a.show.turn; t != nil {
 		t.over = true
+		t.release()
 		t.stop()
 		a.show.turn = nil
+	}
+}
+
+// release lets an early start go on.
+func (t *turn) release() {
+	if t.due != nil {
+		close(t.due)
+		t.due = nil
 	}
 }
 
@@ -211,7 +224,7 @@ func (a *Auction) showEvent(ev auction.Event) {
 	if ev.Type == auction.EvPause || ev.Type == auction.EvResume {
 		return
 	}
-	s.openAt, s.askAt, s.introBy = 0, 0, 0
+	s.openAt, s.askAt, s.introBy, s.noOpen = 0, 0, 0, ""
 	if ev.Type == auction.EvStart {
 		s.crowd = 0
 	}
@@ -278,6 +291,14 @@ func (a *Auction) tickShow(now int64) {
 		a.cue(s.owed, "", false)
 	}
 	if t := s.turn; t != nil {
+		if t.due != nil {
+			if a.hostHasFloor(now) {
+				a.dropTurn() // he is asked again when the host has finished
+			} else if now >= s.openAt {
+				t.release()
+			}
+			return
+		}
 		// The next item does not wait for the rest of what he was saying.
 		due := s.openAt != 0 && now >= max(s.openAt, s.lineEnd) && t.request.moment != momentOpen
 		if now < t.deadline || (t.acted || t.said) && !due {
@@ -294,9 +315,13 @@ func (a *Auction) tickShow(now int64) {
 		return
 	}
 	pi := a.pedro.agent.Ready()
-	if s.openAt != 0 && now >= s.openAt && a.state.Phase == auction.PhaseReady {
-		if s.openAt < s.lineEnd+400 {
-			s.openAt = s.lineEnd + 400 // he is still cheering
+	if s.openAt != 0 {
+		s.openAt = max(s.openAt, s.lineEnd+400) // he may still be cheering
+	}
+	early := pi && s.noOpen == "" && s.askAt == 0
+	if s.openAt != 0 && (now >= s.openAt || early && now >= s.openAt-leadMS) && a.state.Phase == auction.PhaseReady {
+		if s.noOpen != "" {
+			a.missed(momentOpen, s.noOpen)
 			return
 		}
 		if !pi {
@@ -377,8 +402,15 @@ func (a *Auction) ask(moment string, now int64) {
 	}
 	t := &turn{facts: facts, begun: now, deadline: now + lateMS, seq: a.state.Seq, stop: stop}
 	t.request = &request{moment: moment, turn: t, tool: tool, begun: now, stop: stop}
-	if moment == momentPayout || moment == momentChange {
+	switch moment {
+	case momentOpen:
+		if a.now() < now {
+			t.due = make(chan struct{})
+		}
+	case momentPayout, momentChange:
 		t.deadline = now + noHurryMS
+	case momentSold, momentSteal, momentUnsold, momentFinale:
+		t.deadline = now + cheerMS
 	}
 	a.show.turn = t
 	said := func(piece string) {
@@ -394,7 +426,10 @@ func (a *Auction) ask(moment string, now int64) {
 		a.wrote(t, "\n")
 		if t.request.moment == momentOpen && !t.acted {
 			a.dropTurn()
-			a.missed(momentOpen, map[bool]string{true: "pi failed", false: "pi did not open it"}[err != nil])
+			a.show.noOpen = map[bool]string{true: "pi failed", false: "pi did not open it"}[err != nil]
+			if a.now() >= a.show.openAt {
+				a.missed(momentOpen, a.show.noOpen)
+			}
 			return
 		}
 		if err != nil {
@@ -430,7 +465,7 @@ func (a *Auction) missed(moment, why string) {
 		return
 	}
 	waited := a.now() - a.show.openAt
-	a.show.openAt = 0
+	a.show.openAt, a.show.noOpen = 0, ""
 	if err := a.do(auction.Command{Action: auction.ActStart}); err != nil {
 		a.show.openAt = a.now() + 1000 // the disk may be full; the clock reports it
 		return

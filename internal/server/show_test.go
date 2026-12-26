@@ -113,7 +113,7 @@ func (r *showRig) idle() {
 	for range 2000 {
 		r.a.mu.Lock()
 		turn := r.a.show.turn
-		busy := turn != nil && (!turn.written || turn.making > 0)
+		busy := turn != nil && turn.due == nil && (!turn.written || turn.making > 0)
 		r.a.mu.Unlock()
 		r.pi.mu.Lock()
 		hang := r.pi.hang || r.pi.freeze
@@ -289,6 +289,57 @@ func TestShowGoesOnInAPayout(t *testing.T) {
 	}
 }
 
+// Pi is asked while the TV still celebrates; his start waits for the item's time,
+// and an undo in between takes it away.
+func TestEarlyStartWaits(t *testing.T) {
+	r := newShow(t, auctioneer)
+	r.act(auction.Command{Action: "start"})
+	sellOne(r, "ivy")
+	r.pass(afterSaleMS - leadMS + 300)
+	last := func() string { r.pi.mu.Lock(); defer r.pi.mu.Unlock(); return r.pi.asked[len(r.pi.asked)-1] }
+	for range 500 {
+		if strings.HasPrefix(last(), "MOMENT: open") {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if r.phase() != auction.PhaseReady || !strings.HasPrefix(last(), "MOMENT: open") {
+		t.Fatalf("phase %s, asked %q", r.phase(), last())
+	}
+	r.act(auction.Command{Action: "undo"})
+	r.pass(500)
+	var err error
+	for range 500 { // his call ends on its own time
+		r.pi.mu.Lock()
+		if n := len(r.pi.denied); n > 0 {
+			err = r.pi.denied[n-1]
+		}
+		r.pi.mu.Unlock()
+		if err != nil {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if err == nil || r.lot() != 1 {
+		t.Fatalf("the early start went through: %v, item %d", err, r.lot())
+	}
+}
+
+// Pi gave up early; the app opens the item, and not before its time.
+func TestEarlyFailureWaits(t *testing.T) {
+	r := newShow(t, func(string) (string, string) { return "", "" })
+	r.act(auction.Command{Action: "start"})
+	sellOne(r, "ivy")
+	r.pass(afterSaleMS - 200)
+	if r.phase() != auction.PhaseReady {
+		t.Fatal("too early")
+	}
+	r.pass(400)
+	if r.phase() != auction.PhaseBidding {
+		t.Fatal("not opened")
+	}
+}
+
 // He cheers and then says nothing more: the next item is still on time.
 func TestPedroStopsHalfway(t *testing.T) {
 	r := newShow(t, func(string) (string, string) { return "Hooray for candy! And ", "" })
@@ -381,12 +432,12 @@ func TestSlowClipGivesWayToTheAppsIntroduction(t *testing.T) {
 	sellOne(r, "ivy")
 	v := stuckVoice{make(chan struct{})}
 	defer close(v.until)
-	r.pass(4000)
+	r.pass(2500)
 	r.a.mu.Lock()
 	r.a.tts, r.a.show.openAt = v, r.now
 	r.a.mu.Unlock()
 	r.cued()
-	for range 30 {
+	for range 45 { // he may still be cheering
 		r.a.mu.Lock()
 		r.now += 100
 		r.a.mu.Unlock()
