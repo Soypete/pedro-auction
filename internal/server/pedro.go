@@ -556,7 +556,15 @@ func (a *Auction) decidedDo(req *request, c auction.Command, err error) {
 	a.decided(d)
 }
 
-const keiSaysNo = "Kei does not let Pedro do that. Use the button on this page"
+const keiSaysNo = "Kei does not let Pedro do that. "
+
+// keiNo tells the host what to do instead.
+func keiNo(tool string) string {
+	if tool == auction.ActContinue {
+		return keiSaysNo + "When the change is out, tap Continue"
+	}
+	return keiSaysNo + "Use the button on this page"
+}
 
 // PedroMayUse asks Kei about one tool call. Without Kei everything that the app's
 // rules allow is allowed; with Kei no answer is a no.
@@ -588,12 +596,14 @@ func (a *Auction) PedroMayUse(ctx context.Context, token, tool string) error {
 	switch {
 	case req == nil || req.cancelled:
 	case req.turn == nil:
-		req.stopped, req.byKei, req.outcome = true, true, keiSaysNo
+		req.stopped, req.byKei, req.outcome = true, true, keiNo(tool)
 	case !req.turn.over && tool == req.tool && tool != auction.ActStart: // the app starts an item itself
-		a.pedro.note = keiSaysNo
+		// The phone shows an answer before a note, so an old one makes way.
+		p := &a.pedro
+		p.note, p.heard, p.answer, p.private = keiNo(tool), "", "", false
 		a.tellPedro()
 	}
-	return &auction.APIError{Code: codeKei, Message: keiSaysNo}
+	return &auction.APIError{Code: codeKei, Message: keiNo(tool)}
 }
 
 // showDo carries out the one tool of a moment. What needs the host's Yes still

@@ -1,6 +1,10 @@
 package server
 
-import "github.com/Soypete/pedro-auction/internal/auction"
+import (
+	"strings"
+
+	"github.com/Soypete/pedro-auction/internal/auction"
+)
 
 // Pi needs seconds, and the auction does not wait. So everything he is asked is
 // bound to the auction as it was then, and he may act only while it still is.
@@ -20,7 +24,7 @@ type asOf struct {
 func (a *Auction) newRound(now int64) {
 	a.pedro.round.number++
 	a.pedro.round.since = now
-	if a.pedro.note == keiSaysNo { // the button was used
+	if strings.HasPrefix(a.pedro.note, keiSaysNo) { // the button was used
 		a.pedro.note = ""
 	}
 }

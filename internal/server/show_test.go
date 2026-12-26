@@ -656,7 +656,7 @@ func TestKeisNoLeavesTheButtons(t *testing.T) {
 			}
 			return words, nil
 		})
-		if v.Answer != keiSaysNo || v.Card != nil || len(r.a.state.Winners) != 0 {
+		if v.Answer != keiNo("sold") || v.Card != nil || len(r.a.state.Winners) != 0 {
 			t.Fatalf("%q: %+v", words, v)
 		}
 	}
@@ -667,22 +667,33 @@ func TestKeisNoLeavesTheButtons(t *testing.T) {
 
 	s := newShow(t, auctioneer)
 	s.a.pedro.Gate = gateFunc(func(tool string) error {
-		if tool == "payout" {
-			return errors.New("kei denied it: policy_deny")
+		if tool == "continue" {
+			return errors.New("kei denied it: no_matching_policy")
 		}
 		return nil
 	})
 	s.act(auction.Command{Action: "start"})
 	s.a.mu.Lock()
-	s.a.state.Phase, s.a.state.Pot, s.a.state.Payout = auction.PhasePayout, 100, &auction.Payout{PerPerson: 5}
+	s.a.state.Phase, s.a.state.Pot, s.a.state.Payout = auction.PhasePayout, 145, &auction.Payout{PerPerson: 5, Total: 145}
 	s.a.mu.Unlock()
 	s.a.SetShow(false)
 	s.a.SetShow(true)
 	s.pass(1200)
-	if s.view().Note != keiSaysNo || s.view().Card != nil {
-		t.Fatalf("the host is not told: %+v", s.view())
+	paid, v := money(s.a.state), s.view()
+	if v.Card == nil || s.phase() != auction.PhasePayout {
+		t.Fatalf("no card for the payout: %+v", v)
 	}
-	if s.act(auction.Command{Action: "payout"}); s.view().Note == keiSaysNo {
+	if err := s.a.AnswerCard(v.Card.ID, true); err != nil || money(s.a.state) == paid {
+		t.Fatal("Yes must pay", err)
+	}
+	s.a.mu.Lock()
+	s.a.pedro.answer = "an answer from before"
+	s.a.mu.Unlock()
+	s.pass(changeMS + 1500)
+	if v := s.view(); v.Answer != "" || !strings.HasSuffix(v.Note, "tap Continue") || v.Card != nil || s.phase() != auction.PhaseMakingChange {
+		t.Fatalf("the host is not told: %+v", v)
+	}
+	if s.act(auction.Command{Action: "continue"}); s.view().Note != "" {
 		t.Fatal("the hint stayed after the button")
 	}
 }

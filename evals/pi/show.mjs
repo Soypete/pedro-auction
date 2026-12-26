@@ -5,7 +5,8 @@
 //   MODEL_URL=... node evals/pi/show.mjs -real   with your model
 //   -items=N  stop after N items     SPEECH_URL=http://127.0.0.1:9931  make the clips
 //   -kei=permit, -kei=deny or -kei=down   check Pi's tools with a stand-in for kei-proxy
-//   -kei=policy              the same, with a policy that keeps money and prizes for the host
+//   -kei=policy              the same, with our own policy: Pedro may prepare a payout, but not
+//                            sell, give, move money or go on after a payout
 // Prints how long things took, what was blocked and every wait over three seconds.
 // It plays nothing: no page is opened.
 import { execFileSync } from "node:child_process";
@@ -20,7 +21,7 @@ const items = Number(process.argv.find((a) => a.startsWith("-items="))?.slice(7)
 const kei = process.argv.find((a) => a.startsWith("-kei="))?.slice(5);
 if (kei !== undefined && !["permit", "deny", "down", "policy"].includes(kei)) { console.error("-kei is permit, deny, down or policy"); process.exit(1); }
 // As in our own policy: these are denied, and "continue" has no rule at all.
-const keptForHost = ["payout", "transfer", "settle", "gift", "steal", "sold"];
+const keptForHost = ["transfer", "settle", "gift", "steal", "sold"];
 const upstream = process.env.MODEL_URL;
 if (real && !upstream) { console.error("-real needs MODEL_URL"); process.exit(1); }
 const KILL_AT = Math.min(14, items - 1), SLOW = [18, 19, 20], SLOW_MS = 6000;
@@ -196,7 +197,7 @@ if (kei) {
   console.log(`Kei ${kei}: ${checked.length} tool calls checked; in the log ${count(byKei, "decision")} (${count(byKei, "reason")})`);
   const ran = lines.some((l) => l.by === "app rules" && l.decision !== "denied");
   const right = (l) => (l.decision === "allowed") === (kei === "permit" || kei === "policy" && l.tool !== "continue" && !keptForHost.includes(l.tool));
-  if (!byKei.length || ran !== (kei === "permit" || kei === "policy") || !byKei.every(right) || kei === "policy" && cards) fail("the Kei checks");
+  if (!byKei.length || ran !== (kei === "permit" || kei === "policy") || !byKei.every(right) || kei === "policy" && (cards > payouts || payouts && !cards)) fail("the Kei checks");
 }
 if (process.argv.includes("-v")) for (const l of said) console.log(`  [${l.event}] ${l.ms} ms  ${l.said}`);
 if (process.env.KEEP_LOG) fs.copyFileSync(path.join(dir, "decisions.jsonl"), process.env.KEEP_LOG);
