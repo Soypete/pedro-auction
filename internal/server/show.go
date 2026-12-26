@@ -493,14 +493,18 @@ func (a *Auction) wrote(t *turn, piece string) {
 	}
 }
 
-// sentenceEnd finds the end of the first whole sentence, or 0. A full stop only
-// counts when something follows it: "4.50" is not two sentences.
+// sentenceEnd finds the end of the first whole sentence, or 0. A full stop counts
+// when a space and then no number follow it: "4.50" and "Bag No. 2" go on. So its
+// end is only known once the next word has begun, or the line is over.
 func sentenceEnd(s string) int {
 	for i, r := range s {
 		if r == '\n' {
 			return i + 1
 		}
-		if strings.ContainsRune(".!?", r) && i+1 < len(s) && !strings.ContainsRune(".!?'\"”’)", rune(s[i+1])) && (s[i+1] == ' ' || s[i+1] == '\n') {
+		if !strings.ContainsRune(".!?", r) || i+1 == len(s) || s[i+1] != ' ' && s[i+1] != '\n' {
+			continue
+		}
+		if r != '.' || i+2 < len(s) && (s[i+2] < '0' || s[i+2] > '9') {
 			return i + 1
 		}
 	}

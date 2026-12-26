@@ -639,7 +639,7 @@ func TestKeiDecidesEveryTool(t *testing.T) {
 }
 
 func TestSentences(t *testing.T) {
-	for in, want := range map[string]int{"Hello": 0, "Hello!": 0, "Hello! ": 6, "Wow!! Yes": 5, "It costs 4.50 now": 0, "Hi\nthere": 3, "Wait... what": 7} {
+	for in, want := range map[string]int{"Hello": 0, "Hello!": 0, "Hello! ": 6, "Wow!! Yes": 5, "It costs 4.50 now": 0, "Hi\nthere": 3, "Wait... what": 7, "Bag No. ": 0, "Bag No. 2 is next! Go": 18, "Yours. Go": 6} {
 		if got := sentenceEnd(in); got != want {
 			t.Errorf("%q: %d, want %d", in, got, want)
 		}
