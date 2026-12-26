@@ -186,3 +186,13 @@ func TestSpeechServer(t *testing.T) {
 		t.Fatal("accepted a refusal")
 	}
 }
+
+func TestSpoken(t *testing.T) {
+	for text, want := range map[string]string{
+		"Ivy has $45!": "Ivy has forty-five dollars!", "$20 dollars": "twenty dollars", "Item 7 is next": "Item seven is next", "Hooray": "Hooray",
+	} {
+		if got := Spoken(text); got != want {
+			t.Errorf("%q: %q", text, got)
+		}
+	}
+}

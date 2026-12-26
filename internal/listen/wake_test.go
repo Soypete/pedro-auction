@@ -86,3 +86,14 @@ func TestWakeAndNamesNeverMeet(t *testing.T) {
 		}
 	}
 }
+
+func TestRunShow(t *testing.T) {
+	for text, want := range map[string][2]bool{
+		"Pedro, stop.": {true, false}, "Pedro stop talking": {true, false}, "Pedro, go on!": {false, true},
+		"stop": {}, "Pedro": {}, "Pedro, stop the clock and sell it to Ben": {}, "Pedro, who is winning?": {}, "": {},
+	} {
+		if stop, resume := RunShow(text); stop != want[0] || resume != want[1] {
+			t.Errorf("%q: stop %v, go on %v", text, stop, resume)
+		}
+	}
+}

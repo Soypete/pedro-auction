@@ -25,3 +25,24 @@ func Wake(text string) (alone, ok bool) {
 	}
 	return len(words) == 1, true
 }
+
+// showWords are the few things that stop or start Pedro's show. They are taken by
+// the letter, so that no model has to be asked.
+var showWords = map[string]bool{
+	"stop": false, "stopped": false, "stop it": false, "stop now": false, "stop please": false, "please stop": false, "stop talking": false,
+	"pause": false, "paused": false, "wait": false, "hold on": false, "be quiet": false, "quiet": false, "take a break": false,
+	"go on": true, "carry on": true, "continue": true, "keep going": true, "go ahead": true, "take over": true, "run the show": true, "run the auction": true,
+}
+
+// RunShow says whether a phrase is "Pedro, stop" or "Pedro, go on".
+func RunShow(text string) (stop, resume bool) {
+	if _, ok := Wake(text); !ok {
+		return false, false
+	}
+	words := strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	if beforeWake[words[0]] {
+		words = words[1:]
+	}
+	on, ok := showWords[strings.Join(words[1:], " ")]
+	return ok && !on, ok && on
+}

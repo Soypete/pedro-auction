@@ -69,6 +69,16 @@ func (c Cache) Ensure(line Line) (bool, error) {
 	return true, nil
 }
 
+// Clip makes a line's clip if it is not there yet, and says how long it plays.
+func (c Cache) Clip(line Line) (path string, length time.Duration, err error) {
+	if _, err = c.Ensure(line); err != nil {
+		return "", 0, err
+	}
+	path = c.path(line)
+	err = inspectWAV(path, &length)
+	return path, length, err
+}
+
 // Extend pedro-talk's check_wav with RIFF chunk bounds and duration.
 // Read headers only, so playback lookups don't load the samples.
 func checkWAV(path string) error { return inspectWAV(path, nil) }

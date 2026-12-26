@@ -51,6 +51,13 @@ func spokenNumbers(text string) string {
 	})
 }
 
+var dollarAmount = regexp.MustCompile(`\$ ?([0-9]+)( dollars?)?`)
+
+// Spoken writes numbers and prices as the voice should say them.
+func Spoken(text string) string {
+	return spokenNumbers(dollarAmount.ReplaceAllString(text, "$1 dollars"))
+}
+
 func AllLines(lots []Lot, players []string) []Line {
 	var lines []Line
 	add := func(key, text string) { lines = append(lines, Line{key, text}) }
