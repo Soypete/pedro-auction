@@ -34,7 +34,7 @@ export default function (pi: ExtensionAPI) {
   });
 
   const look = async () => {
-    try { return brief(await auction.state(), !!token); } catch (err) { return `unavailable (${(err as Error).message})`; }
+    try { return brief(await auction.state()); } catch (err) { return `unavailable (${(err as Error).message})`; }
   };
   const answer = (text: string) => ({ content: [{ type: "text" as const, text }], details: {} });
 

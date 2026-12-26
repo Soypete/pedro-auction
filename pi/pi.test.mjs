@@ -68,7 +68,13 @@ test("every listed tool is registered and posts its own action to the phone's ro
 test("in a terminal Pi can only look", async (t) => {
   const pi = await load(t, (res) => res.end('{"ok":true}'), undefined, false);
   assert.deepEqual([...pi.tools.keys()], ["read_state", "read_report"]);
-  assert.match((await pi.on.before_agent_start()).systemPrompt, /cannot change anything/);
+  const { systemPrompt } = await pi.on.before_agent_start();
+  assert.match(systemPrompt, /cannot change anything/);
+  // Every prompt and read_state go to the model: nobody's money may be in them.
+  for (const sent of [systemPrompt.split("wrote this message:")[1], (await pi.call("read_state")).content[0].text]) {
+    assert.match(sent, /"name":"Ben"/);
+    assert.doesNotMatch(sent, /balance|35|shortfall|no_prize|Ivy/);
+  }
 });
 
 test("the app's refusal reaches Pi word for word and is not retried", async (t) => {

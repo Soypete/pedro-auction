@@ -68,19 +68,17 @@ export class Auction {
   }
 }
 
-// brief is the state without clock timestamps, for the model. The public one also
-// leaves out balances and everything that shows who is short or has no prize.
-export function brief(s: any, isPublic = false): string {
-  if (isPublic) {
-    s = { ...s, shortfall: undefined, no_prize: undefined, players: s.players.map((p: any) => ({ id: p.id, name: p.name, sounds_like: p.sounds_like })) };
-  }
+// brief is the state without clock timestamps, for the model. It goes out with every
+// prompt, so it leaves out balances and everything that shows who is short or has no
+// prize. The people report has those, for a question that needs them.
+export function brief(s: any): string {
   return JSON.stringify({
     phase: s.phase, paused: s.paused, muted: s.muted, banter_on: s.banter_on, effects_on: s.effects_on, seconds_left: Math.ceil(s.remaining_ms / 1000),
     item: s.lot, steal: s.steal, steal_next: s.steal_next, stealable: s.stealable,
     voice_bids: s.voice_bids, asked: s.asked,
-    high_bid: s.high_bid, high_bidder: s.high_bidder, next_minimum_bid: s.min_bid, shortfall: s.shortfall,
+    high_bid: s.high_bid, high_bidder: s.high_bidder, next_minimum_bid: s.min_bid,
     pot: s.pot, payout: s.payout, items_sold: s.completed, items_total: s.total_lots, can_undo: s.can_undo,
-    players: s.players.map((p: any) => ({ id: p.id, name: p.name, sounds_like: p.sounds_like, balance: p.balance })), no_prize: s.no_prize,
+    players: s.players.map((p: any) => ({ id: p.id, name: p.name, sounds_like: p.sounds_like })),
     winners: s.winners.map((w: any) => ({ lot: w.lot, item: w.name, player: w.player, price: w.price, gift: w.gift })),
   });
 }
