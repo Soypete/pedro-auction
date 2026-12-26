@@ -67,7 +67,7 @@ check '-phone -addr 127.0.0.1:8080 -players players.csv -prizes data/party-prize
 check '-stt-url http://127.0.0.1:9931' app.args
 check '-model-url http://127.0.0.1:8081/v1 -model qwen3.8-27b' app.args
 check 'LFM3-Audio-2B-Q4_K_M.gguf --mmproj' speech.args
-check '--host 127.0.0.1 --port 9931 -ngl 99 -c 4096 -np 1' speech.args
+check '--host 127.0.0.1 --port 9931 -ngl 99 -c 8192 -np 2' speech.args
 check '-dims' awake.args
 [[ $(<app.args) == *" -pi "* ]]
 [[ $(<app.args) != *-new* && -f speech.stopped && ! -e healthy ]]
