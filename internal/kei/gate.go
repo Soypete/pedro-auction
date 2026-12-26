@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"strings"
 	"time"
 )
 
@@ -48,7 +49,7 @@ func NewGate(socket string) *Gate {
 // reasonCode keeps anything but a plain code, such as an address, out of the log.
 var reasonCode = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 
-// Allow returns nil only when Kei clearly allows the tool. It sends the tool's
+// Allow returns nil only for one complete, unambiguous yes to exactly this tool. It sends the tool's
 // name and no arguments: players' names stay in the auction.
 func (g *Gate) Allow(ctx context.Context, tool string) error {
 	body, err := json.Marshal(map[string]string{"schema": "kei.authorize-request/v1", "tool": ToolPrefix + tool, "action": "execute", "framework": "pi"})
@@ -65,26 +66,92 @@ func (g *Gate) Allow(ctx context.Context, tool string) error {
 		return ErrUnreachable // the error itself names the socket
 	}
 	defer res.Body.Close()
-	var answer struct {
-		Schema   string
-		Decision string
-		Code     string `json:"reason_code"`
-		Error    struct{ Code string }
+	answer, err := decision(res.Body)
+	if err != nil {
+		return ErrUnreachable
 	}
-	err = json.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(&answer)
-	code := answer.Code + answer.Error.Code
+	code := answer.text("reason_code")
 	if !reasonCode.MatchString(code) {
 		code = "no_reason"
 	}
 	switch {
-	case err != nil:
-		return ErrUnreachable
 	case res.StatusCode != http.StatusOK:
+		if inner := answer.errorCode(); reasonCode.MatchString(inner) {
+			code = inner
+		}
 		return fmt.Errorf("%w: HTTP %d, %s", ErrUnreachable, res.StatusCode, code)
-	case answer.Schema != "kei.authorize-response/v1":
+	case answer.text("schema") != "kei.authorize-response/v1":
 		return ErrUnreachable
-	case answer.Decision != "allow":
+	case answer.text("decision") != "allow":
 		return &Denied{code}
+	case !answer.about(ToolPrefix + tool), answer.has("error"), answer.has("errors"), answer.has("enrollment"):
+		return ErrUnreachable // it says yes and something else as well
 	}
 	return nil
+}
+
+// object is one JSON object whose names were all different.
+type object map[string]json.RawMessage
+
+const largest = 64 << 10
+
+// decision reads exactly one JSON object and nothing after it. Go's own decoder
+// takes the last of two equal names, in any letter case; here two are an error.
+func decision(r io.Reader) (object, error) {
+	b, err := io.ReadAll(io.LimitReader(r, largest+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > largest || !json.Valid(b) { // Valid also refuses anything after it
+		return nil, errors.New("not one JSON answer")
+	}
+	d := json.NewDecoder(bytes.NewReader(b))
+	if start, err := d.Token(); err != nil || start != json.Delim('{') {
+		return nil, errors.New("not an object")
+	}
+	o, seen := object{}, map[string]bool{}
+	for d.More() {
+		name, err := d.Token()
+		if err != nil {
+			return nil, err
+		}
+		key := name.(string)
+		if low := strings.ToLower(key); seen[low] {
+			return nil, errors.New("a name came twice")
+		} else {
+			seen[low] = true
+		}
+		var value json.RawMessage
+		if err := d.Decode(&value); err != nil {
+			return nil, err
+		}
+		o[key] = value
+	}
+	return o, nil
+}
+
+// text is the string under a name, or "" for anything else.
+func (o object) text(name string) string {
+	var s string
+	if json.Unmarshal(o[name], &s) != nil {
+		return ""
+	}
+	return s
+}
+
+func (o object) has(name string) bool {
+	v, ok := o[name]
+	return ok && string(v) != "null"
+}
+
+// about is false when the answer names another tool or action than the one asked
+// about. Kei's own answer names none.
+func (o object) about(tool string) bool {
+	return (!o.has("tool") || o.text("tool") == tool) && (!o.has("action") || o.text("action") == "execute")
+}
+
+func (o object) errorCode() string {
+	var e struct{ Code string }
+	json.Unmarshal(o["error"], &e)
+	return e.Code
 }
