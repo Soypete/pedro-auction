@@ -5,11 +5,14 @@
 #   NEW=1             start a new auction; the old one is kept as a backup
 #   PORT=8080         port on this computer
 #   MODEL_URL, MODEL_NAME    an OpenAI-compatible server, such as http://127.0.0.1:8081/v1
+#   SHOW=off          you run the auction; Pedro only answers
 #   KEI_CREDENTIAL    file with a Kei runtime credential; none leaves Kei out
+#   KEI_TOOLS=off     Kei only supplies the model and does not check Pi's tools
 #   CONTAINER         podman or docker
 set -eu
 cd "$(dirname "$0")/.."
 fail() { echo "$*" >&2; exit 1; }
+on_off() { case "$1" in off | 0 | no | false) echo off ;; esac; }
 port=${PORT:-8080} image=${IMAGE:-candy-auctioneer}
 name=${NAME:-candy-auctioneer}
 speech_port=${SPEECH_PORT:-9931}
@@ -42,7 +45,7 @@ people_open() {
 in_container() { sed -E "s#^(https?://)(127\.0\.0\.1|localhost)([:/])#\1$1\3#" <<<"$2"; }
 
 # find_model sets model_source: MODEL_URL first, then Kei, then a server on its
-# usual port here. Without any there are no jokes and no Ask Pedro.
+# usual port here. Without any there is no Pedro and there are no jokes.
 find_model() {
   model_url=${MODEL_URL:-} model_name=${MODEL_NAME:-} model_source=none
   if [[ -n "$model_url" ]]; then
@@ -119,6 +122,11 @@ case "$model_source" in
 url)
   echo "Model: $model_url"
   extra+=(-e "MODEL_URL=$(in_container "$mac" "$model_url")" -e "MODEL_NAME=$model_name")
+  # A credential you name yourself still guards the tools.
+  if [[ -n "${KEI_CREDENTIAL:-}" && "$credential" != none ]]; then
+    [[ -f "$credential" ]] || fail "KEI_CREDENTIAL: there is no file $credential"
+    extra+=(-v "$credential:/app/kei.credential:ro")
+  fi
   ;;
 kei)
   echo "Model: asking Kei"
@@ -138,6 +146,7 @@ result=0
   --cap-drop ALL --security-opt no-new-privileges \
   -v "$data:/app/data" -v "$PWD/cache/voice:/app/cache/voice" \
   -e "PUBLISHED=$published" -e "CONTAINER_HOST=$mac" -e "NEW=${NEW:-}" \
+  -e "SHOW=$(on_off "${SHOW:-}")" -e "KEI_TOOLS=$(on_off "${KEI_TOOLS:-}")" \
   "${extra[@]}" "$image" &
 wait $! || result=$?
 # A signal ends the wait early. Give the container time to save and stop: only the

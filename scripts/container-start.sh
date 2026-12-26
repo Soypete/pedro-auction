@@ -9,11 +9,23 @@ credential=kei.credential
 
 # kei runs kei-proxy, which takes its credential only from the environment. The
 # inner shell reads the file as it turns into kei-proxy, so the credential is in the
-# environment of that one short-lived process: not this shell's, not timeout's.
+# environment of that one process: not this shell's, not timeout's.
+kei_state=${KEI_STATE:-/tmp/kei}
 kei() {
   KEI_RUNTIME_CONTROL_PLANE_URL=${KEI_RUNTIME_CONTROL_PLANE_URL:-https://app.haikeilabs.com} \
-    KEI_RUNTIME_STATE_DIR=/tmp/kei KEI_PROXY_MODEL_CREDENTIAL_IN_LISTINGS=false \
-    timeout 15 bash -c 'KEI_RUNTIME_TOKEN=$(<"$0") exec kei-proxy "$@"' "$credential" "$@" 2>/dev/null
+    KEI_RUNTIME_STATE_DIR=$kei_state KEI_PROXY_MODEL_CREDENTIAL_IN_LISTINGS=false \
+    "${wait_for[@]}" bash -c 'KEI_RUNTIME_TOKEN=$(<"$0") exec kei-proxy "$@"' "$credential" "$@" 2>/dev/null
+}
+wait_for=(timeout 15)
+
+# guard_tools keeps kei-proxy running beside the app, which asks it over a private
+# socket before each of Pi's tool calls. If it stops, every call is refused.
+guard_tools() {
+  mkdir -p -m 700 "$kei_state"
+  export KEI_RUNTIME_SOCKET_PATH=$kei_state/runtime.sock
+  # Nothing but the socket: its web port stays inside, on a free number.
+  wait_for=(env KEI_PROXY_LISTEN_ADDR=127.0.0.1:0)
+  kei serve >/dev/null &
 }
 
 # ask_kei gets the address and name of the model from the Kei profile, never a key.
@@ -41,15 +53,18 @@ if [[ -z "${MODEL_URL:-}" && -r "$credential" ]] && ask_kei; then
   echo "Model $MODEL_NAME, from the Kei profile"
 fi
 
+[[ ! -r "$credential" || "${KEI_TOOLS:-}" == off ]] || guard_tools
+
 own() { if [[ -s "data/party-$1.csv" ]]; then echo "data/party-$1.csv"; else echo "$1.csv"; fi; }
 args=(-addr 0.0.0.0:8080 -published "${PUBLISHED:-127.0.0.1:8080}" -log data/party.jsonl
   -players "$(own players)" -prizes "$(own prizes)")
 [[ -z "${NEW:-}" ]] || args+=(-new)
 if [[ -n "${MODEL_URL:-}" ]]; then
   args+=(-model-url "$MODEL_URL" -pi)
+  [[ "${SHOW:-}" != off ]] || args+=(-show=false)
   [[ -z "${MODEL_NAME:-}" ]] || args+=(-model "$MODEL_NAME")
 else
-  echo "No model: no jokes and no Ask Pedro. Everything else works."
+  echo "No model: no Pedro and no jokes. You run the auction; everything else works."
 fi
 if [[ -n "${SPEECH_URL:-}" ]]; then
   args+=(-stt-url "$SPEECH_URL" -container-host "$CONTAINER_HOST")

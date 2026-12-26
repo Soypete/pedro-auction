@@ -2,8 +2,8 @@
 # Runs the auction directly on this Mac, without a container: make practice and
 # make party. Pi then runs as an ordinary program with only the auction's tools,
 # not in a sandbox. Compatible with the Bash shipped on macOS.
-#   MODEL_URL, MODEL_NAME   the model for the jokes and Ask Pedro
-#   AUCTION_PI=0            leave Ask Pedro out
+#   MODEL_URL, MODEL_NAME   the model for Pedro and the jokes
+#   AUCTION_PI=0            leave Pedro out
 #   PORT, SPEECH_PORT       other ports
 set -eu
 cd "$(dirname "$0")/.."
@@ -95,7 +95,7 @@ start_speech() {
 export MODEL_URL=${MODEL_URL:-http://127.0.0.1:8081/v1} MODEL_NAME=${MODEL_NAME:-qwen3.8-27b}
 args=(-phone -addr "127.0.0.1:$port" -players "$players" -prizes "$prizes" -log "$log" -model-url "$MODEL_URL" -model "$MODEL_NAME")
 if [[ "$mode" == practice || "$mode" == party-new ]]; then args+=(-new); fi
-# Ask Pedro is an extra. AUCTION_PI=0 make party leaves it out.
+# Pedro is an extra. AUCTION_PI=0 make party leaves it out.
 if [[ "${AUCTION_PI:-1}" == 0 ]]; then
   :
 elif ./scripts/pi.sh --check; then

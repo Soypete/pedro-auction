@@ -36,9 +36,13 @@ done 2>/dev/null || true
 case "$*" in
 "runtime bootstrap") : > "$LOG/kei.active" ;;
 "model profile --metadata-only") [[ -f "$LOG/kei.active" ]] && cat "$LOG/profile.json" ;;
+serve) env > "$LOG/kei.serve"; echo served > "$KEI_RUNTIME_STATE_DIR/runtime.sock" ;;
 *) exit 2 ;;
 esac
 STUB
+export KEI_STATE="$tmp/state"
+# asked lists what the app's start asked Kei; the guard runs beside it.
+asked() { for _ in $(seq 40); do ! grep -q serve kei.calls || break; sleep 0.05; done; grep -v '^serve$' kei.calls || true; }
 chmod +x candy-auctioneer bin/*
 start() { ./scripts/container-start.sh "$@" >output 2>&1; }
 
@@ -52,14 +56,19 @@ has '-new -model-url http://host.containers.internal:8081/v1 -pi -model m -stt-u
 echo secret-credential > kei.credential
 echo '{"endpoint":"https://models.example/v1/","default_model":"some/model","auth_type":"none"}' > profile.json
 start; has '-model-url https://models.example/v1 -pi -model some/model' app.args
-[[ "$(<kei.calls)" == $'model profile --metadata-only\nruntime bootstrap\nmodel profile --metadata-only' ]] || fail "Kei calls: $(<kei.calls)"
+[[ "$(asked)" == $'model profile --metadata-only\nruntime bootstrap\nmodel profile --metadata-only' ]] || fail "Kei calls: $(<kei.calls)"
+# kei-proxy stays to check Pi's tools, on a private socket the app is told about.
+has KEI_RUNTIME_SOCKET_PATH="$KEI_STATE/runtime.sock" app.env; for _ in $(seq 40); do [[ ! -s "$KEI_STATE/runtime.sock" ]] || break; sleep 0.05; done
+[[ -s "$KEI_STATE/runtime.sock" ]] || fail "nothing guards the tools"
+has KEI_RUNTIME_TOKEN=secret-credential kei.serve; has KEI_PROXY_LISTEN_ADDR=127.0.0.1:0 kei.serve
 hasnt secret-credential app.env; hasnt secret-credential app.args; hasnt secret-credential output
 # Only kei-proxy itself has the credential in its environment, and nobody in the arguments.
 has KEI_RUNTIME_TOKEN=secret-credential kei.env; hasnt secret-credential timeout.seen; hasnt secret-credential kei.calls
 [[ ! -e others.env ]] || hasnt secret-credential others.env
-/bin/rm kei.calls; start; [[ "$(<kei.calls)" == 'model profile --metadata-only' ]] || fail "registered again"
-# MODEL_URL wins and Kei is not asked.
-/bin/rm kei.calls; MODEL_URL=http://x/v1 start; has '-model-url http://x/v1' app.args; [[ ! -e kei.calls ]] || fail "asked Kei"
+/bin/rm kei.calls; start; [[ "$(asked)" == 'model profile --metadata-only' ]] || fail "registered again"
+# MODEL_URL wins: Kei is not asked for a model, but still guards the tools.
+/bin/rm kei.calls; MODEL_URL=http://x/v1 start; has '-model-url http://x/v1' app.args; [[ -z "$(asked)" ]] || fail "asked Kei"; has serve kei.calls
+/bin/rm kei.calls; KEI_TOOLS=off SHOW=off start; hasnt KEI_RUNTIME_SOCKET_PATH app.env; hasnt serve kei.calls; has '-pi -show=false' app.args
 # A profile that needs a key, or makes no sense, or Kei down: no model, same auction.
 for profile in '{"endpoint":"https://m.example/v1","default_model":"m","auth_type":"api_key"}' '{"endpoint":"file:///etc","default_model":"m","auth_type":"none"}' \
   '{"endpoint":"https://u:p@m.example/v1","default_model":"m","auth_type":"none"}' '{"endpoint":"https://m.example/v1","default_model":"-new","auth_type":"none"}' 'oops'; do
@@ -101,6 +110,8 @@ MODEL_URL=https://models.example/v1 up; has 'MODEL_URL=https://models.example/v1
 mkdir -p home/.candy-auctioneer; echo secret-credential > home/.candy-auctioneer/kei.credential
 up; has "$HOME/.candy-auctioneer/kei.credential:/app/kei.credential:ro" run.args; hasnt secret-credential run.args; hasnt secret-credential output
 KEI_CREDENTIAL=none up; hasnt kei.credential run.args
+MODEL_URL=https://models.example/v1 up; hasnt kei.credential run.args
+MODEL_URL=https://models.example/v1 KEI_CREDENTIAL="$HOME/.candy-auctioneer/kei.credential" up; has /app/kei.credential:ro run.args
 # A second launch fails and leaves the auction that is running alone, also when both
 # start at the same moment and only podman notices the name.
 echo id-first > name.candy-auctioneer
