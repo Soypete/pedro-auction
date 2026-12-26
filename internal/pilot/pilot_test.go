@@ -18,11 +18,26 @@ func TestMain(m *testing.M) {
 		os.Exit(m.Run())
 	}
 	in := bufio.NewScanner(os.Stdin)
+	thinking := ""
 	for in.Scan() {
 		line := in.Text()
 		switch {
 		case strings.Contains(line, "get_state"):
 			fmt.Println(`{"type":"response","command":"get_state","success":true}`)
+		case strings.Contains(line, "set_thinking_level"):
+			fmt.Println(`{"type":"response","command":"set_thinking_level","success":true}`)
+			thinking = line
+		case strings.Contains(line, "stream"):
+			fmt.Println(`{"type":"message_update","assistantMessageEvent":{"type":"thinking_delta","delta":"hm"}}`)
+			fmt.Println(`{"type":"message_update","assistantMessageEvent":{"type":"text_delta","delta":"Hello "}}`)
+			fmt.Println(`{"type":"message_update","assistantMessageEvent":{"type":"text_delta","delta":"all!"}}`)
+		case strings.Contains(line, "abort"):
+			fmt.Println(`{"type":"response","command":"abort","success":true}`)
+			fmt.Println(`{"type":"message_end","message":{"role":"assistant","stopReason":"aborted","content":[]}}`)
+			fmt.Println(`{"type":"agent_settled"}`)
+		case strings.Contains(line, "how hard"):
+			fmt.Printf(`{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":%q}]}}`+"\n", thinking)
+			fmt.Println(`{"type":"agent_settled"}`)
 		case strings.Contains(line, "hang"):
 			time.Sleep(time.Hour)
 		case strings.Contains(line, "die"):
@@ -60,7 +75,7 @@ func waitReady(t *testing.T, p *Pilot) {
 func TestAskReturnsAnswerAndReportsCalls(t *testing.T) {
 	calls := make(chan Call, 1)
 	p := startFake(t, func(c Call) { calls <- c })
-	token, err := p.Ask(t.Context(), "hello")
+	token, err := p.Ask(t.Context(), Prompt{Text: "hello"})
 	if err != nil || !p.Owns(token) || p.Owns("") || p.Owns("x") {
 		t.Fatalf("answer %q, %v", token, err)
 	}
@@ -79,7 +94,7 @@ func TestPiIsReplacedAfterTrouble(t *testing.T) {
 		waitReady(t, p)
 		old := p.current().token
 		began := time.Now()
-		if _, err := p.Ask(t.Context(), c.say); err == nil || (c.want != nil && !errors.Is(err, c.want)) {
+		if _, err := p.Ask(t.Context(), Prompt{Text: c.say}); err == nil || (c.want != nil && !errors.Is(err, c.want)) {
 			t.Fatalf("%s: %v", c.say, err)
 		}
 		if p.Owns(old) {
@@ -89,7 +104,7 @@ func TestPiIsReplacedAfterTrouble(t *testing.T) {
 			t.Fatalf("%s took %v", c.say, took)
 		}
 		waitReady(t, p)
-		if _, err := p.Ask(t.Context(), "hello"); err != nil {
+		if _, err := p.Ask(t.Context(), Prompt{Text: "hello"}); err != nil {
 			t.Fatalf("after %s: %v", c.say, err)
 		}
 	}
@@ -100,9 +115,49 @@ func TestMissingPiIsOnlyAnError(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		p := New(ctx, Config{Command: []string{"/no/such/pi"}, Timeout: time.Second, Restart: time.Minute})
 		synctest.Wait()
-		if _, err := p.Ask(ctx, "hello"); !errors.Is(err, ErrDown) || p.Ready() {
+		if _, err := p.Ask(ctx, Prompt{Text: "hello"}); !errors.Is(err, ErrDown) || p.Ready() {
 			t.Fatal(err)
 		}
 		cancel()
 	})
+}
+
+func TestStoppedRequestLeavesPiReady(t *testing.T) {
+	p := startFake(t, nil)
+	pi := p.current().token
+	ctx, stop := context.WithCancel(t.Context())
+	var said strings.Builder
+	_, err := p.Ask(ctx, Prompt{Text: "stream", Said: func(piece string) {
+		if said.WriteString(piece); piece == "all!" {
+			stop()
+		}
+	}})
+	if !errors.Is(err, ErrStopped) || said.String() != "Hello all!" {
+		t.Fatalf("%v after %q", err, said.String())
+	}
+	if token, err := p.Ask(t.Context(), Prompt{Text: "hello"}); err != nil || token != pi {
+		t.Fatalf("after a stop: %v, want the same process", err)
+	}
+	if _, err := p.Ask(ctx, Prompt{Text: "hello"}); !errors.Is(err, ErrStopped) {
+		t.Fatalf("a request stopped before its turn: %v", err)
+	}
+	ctx, stop = context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer stop()
+	if _, err := p.Ask(ctx, Prompt{Text: "hang"}); err == nil || p.Owns(pi) {
+		t.Fatalf("a Pi that does not stop must be replaced: %v", err)
+	}
+}
+
+func TestThinkingLevel(t *testing.T) {
+	p := startFake(t, nil)
+	for _, level := range []string{"off", "low", ""} {
+		got, err := p.Ask(t.Context(), Prompt{Text: "how hard", Thinking: level})
+		want := level
+		if level == "" {
+			want = "low" // the last one
+		}
+		if err != nil || !strings.Contains(got, want) {
+			t.Fatalf("%q: %q, %v", level, got, err)
+		}
+	}
 }

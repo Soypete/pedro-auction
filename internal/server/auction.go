@@ -27,6 +27,7 @@ type Auction struct {
 	mic        microphone
 	live       commentary
 	pedro      pedro
+	show       show
 	tts        voice.Generator // for Pedro's answers
 	roster     *listen.Roster  // set once, before serving
 	countdown  [6]string
@@ -166,6 +167,7 @@ func (a *Auction) Tick() error {
 		a.tryBanter(now)
 	}
 	a.tickPedro(now)
+	a.tickShow(now)
 	if a.pedro.window == nil {
 		a.prompt(now)
 	}
@@ -202,6 +204,7 @@ func (a *Auction) commit(events []auction.Event) error {
 		a.state = auction.Apply(a.state, ev)
 		a.micChanged(ev)
 		a.dropStaleCard()
+		a.showEvent(ev)
 		a.host.send(a.hostJSON(), 0)
 		// Discard older lookups even when this event has no clip.
 		a.room.send(a.roomJSON(), ev.Seq-1)

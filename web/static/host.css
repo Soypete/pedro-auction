@@ -250,7 +250,7 @@ body[data-phase="steal_pick"] .panel:has(.steal-list) { flex-direction: column; 
   .hammer .ctl { font-size: 28px; line-height: 1.1; }
   .pedro { margin: 6px 10px 0; padding: 6px 8px; gap: 6px; }
   .pedro:has(.pedro-card:not(.hidden)) .pedro-form { display: none; }
-  #call-pedro { flex: none; font-size: 18px; }
+  .pedro-calls:not(:has(.ctl:not([hidden]))) { display: none; }
   .side .ctl { flex: 1; min-height: 48px; font-size: 17px; }
   .caller .ctl:disabled { background: var(--surface); }
 

@@ -35,7 +35,8 @@ type fakePi struct {
 
 func (f *fakePi) Ready() bool        { return !f.down }
 func (f *fakePi) Owns(t string) bool { return t == piToken }
-func (f *fakePi) Ask(_ context.Context, text string) (string, error) {
+func (f *fakePi) Ask(ctx context.Context, p pilot.Prompt) (string, error) {
+	text := p.Text
 	f.mu.Lock()
 	f.asked = append(f.asked, text)
 	f.mu.Unlock()
@@ -64,7 +65,7 @@ func newPedro(t *testing.T) *pedroRig {
 		t.Fatal(err)
 	}
 	a.mic.client, a.mic.status, a.mic.last = &listen.Client{}, "on", r.now
-	a.EnablePedro(t.Context(), r.pi, nil)
+	a.EnablePedro(t.Context(), r.pi, PedroSetup{})
 	r.a = a
 	return r
 }
@@ -155,8 +156,8 @@ func TestPedroWaitsForYesWhenMoneyMoves(t *testing.T) {
 			seq := r.a.state.Seq
 			var got, again error
 			v := r.ask(c.text, func(string) (string, error) {
-				got = r.a.PedroDo(piToken, c.do)
-				again = r.a.PedroDo(piToken, auction.Command{Action: "mute"})
+				got = r.a.PedroDo(r.Context(), piToken, c.do)
+				again = r.a.PedroDo(r.Context(), piToken, auction.Command{Action: "mute"})
 				return "Fine.", nil
 			})
 			if code(got) != c.want {
@@ -251,7 +252,7 @@ func TestNoToolMovesMoneyWithoutYes(t *testing.T) {
 			}
 			before, seq, target := money(r.a.state), r.a.state.Seq, r.a.state.UndoTarget()
 			var got error
-			v := r.ask("Nora 60", func(string) (string, error) { got = r.a.PedroDo(piToken, c); return "", nil })
+			v := r.ask("Nora 60", func(string) (string, error) { got = r.a.PedroDo(r.Context(), piToken, c); return "", nil })
 			if money(r.a.state) != before {
 				t.Errorf("%s: Pi's %s moved money without Yes", moment, action)
 				continue
@@ -303,7 +304,9 @@ func TestUndoCardIsForOneStep(t *testing.T) {
 	r := newPedro(t)
 	r.act(openBen...)
 	r.act(auction.Command{Action: "sold"})
-	undo := func(string) (string, error) { return "", r.a.PedroDo(piToken, auction.Command{Action: "undo"}) }
+	undo := func(string) (string, error) {
+		return "", r.a.PedroDo(r.Context(), piToken, auction.Command{Action: "undo"})
+	}
 	v := r.ask("undo", undo)
 	if v.Card == nil || r.a.state.Pot != 40 {
 		t.Fatalf("pot %d, card %+v", r.a.state.Pot, v.Card)
@@ -322,14 +325,14 @@ func TestUndoCardIsForOneStep(t *testing.T) {
 func TestPedroCannotActOutsideARequest(t *testing.T) {
 	r := newPedro(t)
 	r.act(openBen...)
-	if err := r.a.PedroDo(piToken, auction.Command{Action: "pause"}); err == nil {
+	if err := r.a.PedroDo(r.Context(), piToken, auction.Command{Action: "pause"}); err == nil {
 		t.Fatal("acted without a request")
 	}
 	r.ask("pause", func(string) (string, error) {
-		if r.a.PedroDo("old-token", auction.Command{Action: "pause"}) == nil {
+		if r.a.PedroDo(r.Context(), "old-token", auction.Command{Action: "pause"}) == nil {
 			t.Error("a stopped process acted")
 		}
-		if r.a.PedroDo(piToken, auction.Command{Action: "undo"}) != nil || r.a.PedroDo(piToken, auction.Command{Action: "undo"}) == nil {
+		if r.a.PedroDo(r.Context(), piToken, auction.Command{Action: "undo"}) != nil || r.a.PedroDo(r.Context(), piToken, auction.Command{Action: "undo"}) == nil {
 			t.Error("want exactly one undo")
 		}
 		return "", nil
@@ -339,7 +342,9 @@ func TestPedroCannotActOutsideARequest(t *testing.T) {
 func TestCardGoesWhenTheSituationChanges(t *testing.T) {
 	r := newPedro(t)
 	r.act(openBen...)
-	sell := func(string) (string, error) { return "", r.a.PedroDo(piToken, auction.Command{Action: "sold"}) }
+	sell := func(string) (string, error) {
+		return "", r.a.PedroDo(r.Context(), piToken, auction.Command{Action: "sold"})
+	}
 	v := r.ask("sold", func(s string) (string, error) { sell(s); return "Tap Yes.", nil })
 	if v.Card == nil || v.Card.Text != "Sell to Ben for $40" {
 		t.Fatalf("%+v", v.Card)
@@ -490,7 +495,7 @@ func TestOnlyKindPublicAnswersAreSpoken(t *testing.T) {
 		t.Fatal("the answer to an unkind question must stay on the phone")
 	}
 	r.ask("Nora 120", func(string) (string, error) {
-		r.a.PedroDo(piToken, auction.Command{Action: "bid", Player: "nora", Amount: 120})
+		r.a.PedroDo(r.Context(), piToken, auction.Command{Action: "bid", Player: "nora", Amount: 120})
 		return "That is too high for Nora.", nil
 	})
 	if !r.a.pedro.private {
@@ -577,7 +582,7 @@ func TestPedroRoutes(t *testing.T) {
 	r := newPedro(t)
 	csv := filepath.Join(t.TempDir(), "items.csv")
 	os.WriteFile(csv, []byte("item,name\n1,Rope\n"), 0o600)
-	r.a.pedro.reports = map[string]string{"items": csv}
+	r.a.pedro.Reports = map[string]string{"items": csv}
 	h := Handler(r.a, fstest.MapFS{}, Access{})
 	do := func(method, path, body, remote, tok string) (int, string) {
 		req := localRequest(method, path, strings.NewReader(body))

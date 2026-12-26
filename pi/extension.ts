@@ -19,6 +19,11 @@ export default function (pi: ExtensionAPI) {
   const looksOnly = !token && !process.env.PI_EVAL;
   const prompt = looksOnly ? file("./look.md") : file("./prompt.md") + (token ? file("./pedro.md") : "");
   const turn = new Turn();
+  // The app's own requests, when Pedro runs the auction, start with this word. They
+  // carry every fact he may use, so the state stays out and the prompt stays short.
+  const MOMENT = "MOMENT: ";
+  const auctioneer = token ? file("./auctioneer.md") : "";
+  const auctioneerTools = ["start", "payout", "continue"];
 
   const model = process.env.MODEL_NAME!;
   pi.registerProvider("auction", {
@@ -29,6 +34,7 @@ export default function (pi: ExtensionAPI) {
       id: model, name: model, reasoning: true, input: ["text"],
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
       contextWindow: 128000, maxTokens: 1500,
+      thinkingLevelMap: { off: "none" }, // without it "off" would only leave the setting out
       compat: { supportsReasoningEffort: true, supportsDeveloperRole: false, supportsStore: false, maxTokensField: "max_tokens" },
     }],
   });
@@ -40,7 +46,7 @@ export default function (pi: ExtensionAPI) {
 
   // act carries out one tool call and says how it went; a refusal is thrown.
   const act = async (tool: Tool, params: any): Promise<string> => {
-    if (tool.name === "read_state") return look();
+    if (tool.name === "read_state") return brief(await auction.state(tool.name));
     if (tool.name === "read_report") return auction.report(params.name);
     const objection = turn.objection(params);
     if (objection) { turn.refused(); throw new Error(objection); }
@@ -55,6 +61,7 @@ export default function (pi: ExtensionAPI) {
     }
     if (reply.code === "needs_tap") { turn.refused(); return `Not done yet. ${reply.message}. Call no more tools; tell the host to tap Yes on the phone.`; }
     if (!reply.ok) { turn.refused(); throw new Error(reply.message ?? "The auction app refused."); }
+    if (token) return `Done: ${tool.name}.`; // Pedro stops here, so nobody reads the state
     return `Done: ${tool.name}. Unless the host's message also asked for another action, call no more tools and tell the host. The state is for your answer, not a to-do list: ${await look()}`;
   };
 
@@ -87,9 +94,14 @@ export default function (pi: ExtensionAPI) {
     const last = event.messages.findLastIndex((m: any) => m.role === "user");
     return { messages: event.messages.slice(Math.max(0, last)) };
   });
-  pi.on("before_agent_start", async () => ({
-    systemPrompt: `${prompt}\nState when the host wrote this message:\n${await look()}\n`,
-  }));
+  pi.on("before_agent_start", async (event) => {
+    if (token) {
+      const show = event.prompt.startsWith(MOMENT);
+      pi.setActiveTools(show ? auctioneerTools : tools.map((t) => t.name));
+      if (show) return { systemPrompt: auctioneer };
+    }
+    return { systemPrompt: `${prompt}\nState when the host wrote this message:\n${await look()}\n` };
+  });
   pi.on("user_bash", () => ({
     result: { output: "Shell commands are off in the auction session.", exitCode: 1, cancelled: false, truncated: false },
   }));

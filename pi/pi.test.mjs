@@ -48,8 +48,9 @@ async function load(t, reply, token, all = true) {
   t.after(() => { app.closeAllConnections(); app.close(); });
   Object.assign(process.env, { AUCTION_URL: `http://127.0.0.1:${app.address().port}`, MODEL_NAME: "m", MODEL_URL: "http://127.0.0.1:9/v1" });
   const tools = new Map(), on = {};
-  extension({ registerTool: (x) => tools.set(x.name, x), registerProvider() {}, on: (n, f) => { on[n] = f; } });
-  return { posts, tools, on, say: (content) => on.message_start({ message: { role: "user", content } }), call: (n, args = {}) => tools.get(n).execute("id", args) };
+  let active;
+  extension({ registerTool: (x) => tools.set(x.name, x), registerProvider() {}, setActiveTools: (names) => { active = names; }, on: (n, f) => { on[n] = f; } });
+  return { posts, tools, on, active: () => active, say: (content) => on.message_start({ message: { role: "user", content } }), call: (n, args = {}) => tools.get(n).execute("id", args) };
 }
 
 test("every listed tool is registered and posts its own action to the phone's route", async (t) => {
@@ -112,4 +113,15 @@ test("as Pedro every call carries the token and the state has no balances", asyn
   assert.doesNotMatch(state, /balance|35|shortfall|no_prize|Ivy/);
   const kept = pi.on.context({ messages: [{ role: "user", content: "a" }, { role: "assistant" }, { role: "user", content: "b" }, { role: "toolResult" }] });
   assert.deepEqual(kept.messages.map((m) => m.role), ["user", "toolResult"]);
+});
+
+test("a moment of the auction gets the auctioneer's prompt, few tools and no state", async (t) => {
+  const pi = await load(t, (res) => res.end('{"ok":true}'), "secret-token");
+  const moment = await pi.on.before_agent_start({ prompt: "MOMENT: open. Next is item 2." });
+  assert.equal(moment.systemPrompt, readFileSync(new URL("./auctioneer.md", import.meta.url), "utf8"));
+  assert.doesNotMatch(moment.systemPrompt, /State when/);
+  assert.deepEqual([...pi.active()].sort(), ["continue", "payout", "start"]);
+  const question = await pi.on.before_agent_start({ prompt: "who is winning?" });
+  assert.match(question.systemPrompt, /State when/);
+  assert.equal(pi.active().length, pi.tools.size);
 });

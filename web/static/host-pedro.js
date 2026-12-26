@@ -26,6 +26,11 @@ function renderPedro() {
     $(id).hidden = !p;
     $(id).textContent = p && p.listening ? 'Cancel' : 'Ask Pedro';
   });
+  // Who runs the auction: one button that stops Pedro or lets him go on.
+  ['btn-show', 'call-show'].forEach(function (id) {
+    $(id).hidden = !p || !p.show || p.show === 'waiting';
+    $(id).textContent = p && p.show === 'off' ? 'Let Pedro run' : 'Stop Pedro';
+  });
   $('btn-wake').hidden = !p;
   if (!p) { $('pedro').classList.add('hidden'); return; }
   $('btn-wake').textContent = p.wake_word ? 'Wake word on' : 'Wake word off';
@@ -40,7 +45,7 @@ function renderPedro() {
   $('pedro-says').textContent = ask ? 'Pedro wants to: ' + ask
     : p.listening ? 'Listening…'
     : p.thinking ? 'Thinking…'
-    : p.answer || p.note || (p.ready ? 'Ask or type' : 'Pedro is not available');
+    : p.answer || p.note || (p.ready ? 'Ask or type' : p.show === 'alone' ? 'Pedro is away. The auction goes on without him' : 'Pedro is not available');
   $('pedro-card').classList.toggle('hidden', !p.card);
   $('pedro-send').disabled = p.thinking || !p.ready;
   if (p.card && p.card.id !== pedroCard) { pedroCard = p.card.id; pedroCardAt = performance.now(); }
@@ -70,6 +75,12 @@ $('pedro-close').addEventListener('click', function () {
 
 onTap($('btn-wake'), function () {
   if (state.pedro) pedroPost('/api/host/ask', { wake_word: !state.pedro.wake_word });
+});
+
+['btn-show', 'call-show'].forEach(function (id) {
+  onTap($(id), function () {
+    if (state.pedro) pedroPost('/api/host/ask', { show: state.pedro.show === 'off' });
+  });
 });
 
 function answerCard(answer) {

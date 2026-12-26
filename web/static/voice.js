@@ -105,6 +105,11 @@
     if (muted) clear();
     else if (current && ['countdown', 'banter'].includes(current.group)) stop();
   });
+  // The host stopped Pedro: be silent at once.
+  stream.addEventListener('hush', () => {
+    queue = queue.filter(item => item.group !== 'show' && item.group !== 'chat');
+    if (current && ['show', 'chat', 'banter'].includes(current.group)) { stop(); next(); }
+  });
   stream.addEventListener('voice', event => {
     const msg = JSON.parse(event.data);
     // Go reserves sixteen ordered playback slots per auction event.
@@ -116,6 +121,17 @@
       if (seq !== newest || current || queue.length || blocked || !msg.urls.length ||
           window.auctionCapturing || window.auctionChecking || window.auctionMicOn === false) return;
       queue.push({url: msg.urls[0], group: 'prompt', seq});
+      next();
+      return;
+    }
+    // Pedro's own lines wait behind the call that is playing, and only as long as
+    // nothing new happens. "chat" is for open bidding: it never talks over a bidder.
+    if (msg.group === 'show' || msg.group === 'chat') {
+      if (seq !== newest || blocked || !msg.urls.length) return;
+      if (msg.group === 'chat' && (window.auctionCapturing || window.auctionChecking)) return;
+      cancelPrompt();
+      if (current && current.group === 'banter') stop();
+      if (queue.length < 4) queue.push({url: msg.urls[0], group: msg.group, seq});
       next();
       return;
     }

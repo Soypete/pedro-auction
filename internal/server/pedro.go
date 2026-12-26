@@ -31,7 +31,12 @@ const (
 type agent interface {
 	Ready() bool
 	Owns(token string) bool
-	Ask(ctx context.Context, text string) (string, error)
+	Ask(ctx context.Context, p pilot.Prompt) (string, error)
+}
+
+// gate is Kei, seen from the auction: nil means that Pi may use the tool.
+type gate interface {
+	Allow(ctx context.Context, tool string) error
 }
 
 // pedro is the slow lane: one request at a time, from the phone or the mic, for
@@ -39,8 +44,10 @@ type agent interface {
 type pedro struct {
 	started bool // Pi has been ready at least once
 	agent   agent
-	reports map[string]string // CSV file by report name
-	ctx     context.Context
+	PedroSetup
+	ctx    context.Context
+	last   chan struct{} // closed when Pi has finished his last request
+	acting *request      // the one whose tool calls count now
 
 	window  *askWindow
 	wakeOff bool // the phone's Wake word switch
@@ -67,7 +74,16 @@ type askWindow struct {
 
 // request is what Pi is working on, and how much it may still do.
 type request struct {
-	text    string
+	text   string
+	moment string // what it is about, for the log
+	turn   *turn  // set for the show: then tool is the only one he may use
+	tool   string
+	begun  int64
+	stop   context.CancelFunc
+	slow   bool // stopped because an item was due
+
+	cancelled bool // the host stopped Pedro
+
 	actions int
 	undone  bool
 	outcome string // what the last action did, for the phone
@@ -84,14 +100,27 @@ type card struct {
 	untilMS int64
 }
 
-// EnablePedro is startup-only. Without it the phone shows no Ask Pedro.
-func (a *Auction) EnablePedro(ctx context.Context, pi agent, reports map[string]string) {
-	a.pedro = pedro{agent: pi, ctx: ctx, reports: reports}
+// PedroSetup says what Pedro may do. A nil Gate means that no Kei is set up and
+// the app's own rules are the only ones.
+type PedroSetup struct {
+	Reports  map[string]string // CSV file by report name
+	Thinking string            // Pi's thinking level for the host's requests
+	Show     bool              // Pedro runs the auction, not only answers
+	Gate     gate
+	Decided  func(Decision) // gets every decision, one at a time
+}
+
+// EnablePedro is startup-only. Without it the phone shows no Ask Pedro and the
+// host runs the auction.
+func (a *Auction) EnablePedro(ctx context.Context, pi agent, setup PedroSetup) {
+	a.pedro = pedro{agent: pi, ctx: ctx, PedroSetup: setup}
+	a.show = show{enabled: setup.Show, on: setup.Show}
 }
 
 // pedroView is the phone's part of the state. The heard words go no further.
 type pedroView struct {
 	Ready     bool      `json:"ready"`
+	Show      string    `json:"show"` // see showState
 	Listening bool      `json:"listening"`
 	WakeWord  bool      `json:"wake_word"`
 	Thinking  bool      `json:"thinking"`
@@ -112,7 +141,7 @@ func (a *Auction) pedroView() *pedroView {
 	if p.agent == nil || !p.started && !p.agent.Ready() {
 		return nil // the phone shows no Pedro until he has started once
 	}
-	v := &pedroView{Ready: p.agent.Ready(), Listening: p.window != nil && !p.window.over, WakeWord: !p.wakeOff, Thinking: p.request != nil, Note: p.note, Heard: p.heard, Answer: p.answer, Private: p.private}
+	v := &pedroView{Ready: p.agent.Ready(), Show: a.showState(), Listening: p.window != nil && !p.window.over, WakeWord: !p.wakeOff, Thinking: p.request != nil, Note: p.note, Heard: p.heard, Answer: p.answer, Private: p.private}
 	if p.card != nil {
 		v.Card = &cardView{p.card.id, p.card.text}
 	}
@@ -205,7 +234,8 @@ func (a *Auction) pedroFree() error {
 
 func (a *Auction) clearPedro() {
 	p := &a.pedro
-	p.note, p.heard, p.answer, p.private, p.card = "", "", "", false, nil
+	a.dropCard("replaced")
+	p.note, p.heard, p.answer, p.private = "", "", "", false
 	p.speech.drop()
 }
 
@@ -218,6 +248,14 @@ func (a *Auction) SlowLane(text string, startedMS, clipMS int64) bool {
 	defer a.mu.Unlock()
 	if a.pedro.agent == nil {
 		return false
+	}
+	if stop, resume := listen.RunShow(text); a.show.enabled && (stop || resume && !a.pedro.wakeOff) {
+		// At once, without asking Pi, whatever he is doing.
+		if err := a.setShow(resume); err != nil {
+			a.pedro.note = "The clock did not change. Use the buttons"
+			a.tellPedro()
+		}
+		return true
 	}
 	if w := a.pedro.window; w != nil && !w.speaking && startedMS >= w.fromMS && startedMS <= w.untilMS {
 		if strings.TrimSpace(text) == "" {
@@ -283,26 +321,53 @@ func (a *Auction) Speaking(on bool) {
 // startPedro hands the request over. The caller holds mu.
 func (a *Auction) startPedro(text string) {
 	a.clearPedro()
-	req := &request{text: text}
+	a.dropTurn() // the host comes before the show
+	ctx, stop := context.WithCancel(a.pedro.ctx)
+	req := &request{text: text, moment: momentQuestion, begun: a.now(), stop: stop}
 	a.pedro.request, a.pedro.heard = req, text
-	a.holdBanter(true)
+	a.shareModel()
 	a.tellPedro()
-	pi, ctx := a.pedro.agent, a.pedro.ctx
+	a.put(ctx, req, pilot.Prompt{Text: text, Thinking: a.pedro.Thinking}, func(answer string, err error) {
+		stop()
+		a.finishPedro(req, answer, err)
+	})
+}
+
+// put hands one request to Pi as soon as he has finished or dropped the one
+// before, so that a late tool call can never count for the next request. The
+// caller holds mu; done runs with mu held.
+func (a *Auction) put(ctx context.Context, req *request, prompt pilot.Prompt, done func(string, error)) {
+	pi, before, finished := a.pedro.agent, a.pedro.last, make(chan struct{})
+	a.pedro.last = finished
 	go func() {
-		answer, err := pi.Ask(ctx, text)
+		defer close(finished)
+		if before != nil {
+			<-before
+		}
+		a.mu.Lock()
+		a.pedro.acting = req
+		a.mu.Unlock()
+		answer, err := pi.Ask(ctx, prompt)
 		a.mu.Lock()
 		defer a.mu.Unlock()
-		a.finishPedro(req, answer, err)
+		a.pedro.acting = nil
+		done(answer, err)
 	}()
+}
+
+// shareModel keeps the jokes off the model while Pedro needs it.
+func (a *Auction) shareModel() {
+	a.holdBanter(a.pedro.request != nil || a.showOn() && a.pedro.agent.Ready())
 }
 
 func (a *Auction) finishPedro(req *request, answer string, err error) {
 	p := &a.pedro
 	p.request = nil
-	a.holdBanter(false)
+	a.shareModel()
 	answer = oneLine(answer)
 	switch {
-	case errors.Is(err, pilot.ErrSlow):
+	case req.cancelled:
+	case errors.Is(err, pilot.ErrSlow), req.slow:
 		p.note = "Pedro took too long. Check the screen, then use the buttons"
 	case err != nil:
 		p.note = "Pedro is not answering. Use the buttons"
@@ -333,6 +398,7 @@ func (a *Auction) tickPedro(now int64) {
 	changed := ready != p.ready
 	p.ready = ready
 	p.started = p.started || ready
+	a.shareModel()
 	if w := p.window; w != nil {
 		switch {
 		case a.saleSoon(now):
@@ -349,7 +415,7 @@ func (a *Auction) tickPedro(now int64) {
 		}
 	}
 	if p.card != nil && now > p.card.untilMS {
-		p.card = nil
+		a.dropCard("nobody answered")
 		changed = true
 	}
 	if changed {
@@ -381,22 +447,34 @@ func (a *Auction) needsYes(c auction.Command) (bool, error) {
 
 // PedroDo carries out an action that Pi asked for, or turns it into a card for
 // the host's tap. This is the only way Pi can act, whatever its prompt says.
-func (a *Auction) PedroDo(token string, c auction.Command) error {
+func (a *Auction) PedroDo(ctx context.Context, token string, c auction.Command) error {
+	a.mu.Lock()
+	req, err := a.pedroMay(token, c)
+	a.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	// Kei is asked without holding up the auction, so everything is looked at again.
+	if err := a.PedroMayUse(ctx, token, c.Action); err != nil {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		req.stopped, req.outcome = true, err.Error()
+		return err
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if now, err := a.pedroMay(token, c); err != nil {
+		return err
+	} else if now != req {
+		return notNow("That request is over")
+	}
 	p := &a.pedro
-	req := p.request
-	if p.agent == nil || !p.agent.Owns(token) {
-		return notNow("This Pi can only look. Use the host page, or Ask Pedro there")
-	}
-	if req == nil {
-		return notNow("No request is open")
-	}
-	if req.stopped || req.actions >= mostActions {
-		return notNow("Nothing more in this request. Tell the host")
-	}
 	req.actions++
-	err := a.pedroDo(req, c)
+	if req.turn != nil {
+		return a.showDo(req.turn, c)
+	}
+	err = a.pedroDo(req, c)
+	a.decidedDo(req, c, err)
 	if err == nil {
 		req.outcome = "Done: " + a.describe(c)
 	} else {
@@ -409,6 +487,91 @@ func (a *Auction) PedroDo(token string, c auction.Command) error {
 			req.private = true
 		}
 	}
+	return err
+}
+
+// pedroMay finds the request that a tool call belongs to, or says why it may not
+// act. The caller holds mu.
+func (a *Auction) pedroMay(token string, c auction.Command) (*request, error) {
+	p := &a.pedro
+	req := p.acting
+	if p.agent == nil || !p.agent.Owns(token) {
+		return nil, notNow("This Pi can only look. Use the host page, or Ask Pedro there")
+	}
+	var err error
+	switch {
+	case req == nil, req.cancelled, req.turn != nil && req.turn.over, req.turn == nil && req != p.request:
+		return nil, notNow("No request is open")
+	case req.turn != nil && c.Action != req.tool:
+		err = notNow("The auctioneer may not do that now")
+	case req.stopped || req.actions >= mostActions:
+		err = notNow("Nothing more in this request. Tell the host")
+	}
+	if err != nil {
+		a.decidedDo(req, c, err)
+	}
+	return req, err
+}
+
+// decidedDo logs how a tool call ended.
+func (a *Auction) decidedDo(req *request, c auction.Command, err error) {
+	d := Decision{Event: req.moment, Tool: c.Action, Args: arguments(c), Decision: allowed, By: byRules, MS: a.now() - req.begun}
+	var rule *auction.APIError
+	switch {
+	case errors.As(err, &rule) && rule.Code == codeNeedsTap:
+		d.Decision, d.Card = waiting, a.pedro.lastID
+	case errors.As(err, &rule):
+		d.Decision, d.Reason = denied, rule.Code // the message may hold a balance
+	case err != nil:
+		d.Decision, d.Reason = denied, "not saved"
+	}
+	a.decided(d)
+}
+
+// PedroMayUse asks Kei about one tool call. Without Kei everything that the app's
+// rules allow is allowed; with Kei no answer is a no.
+func (a *Auction) PedroMayUse(ctx context.Context, token, tool string) error {
+	if a.pedro.Gate == nil {
+		return nil
+	}
+	err := a.pedro.Gate.Allow(ctx, tool)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	d := Decision{Event: "terminal", Tool: tool, Decision: allowed, By: byKei}
+	if req := a.pedro.acting; req != nil && a.pedro.agent.Owns(token) {
+		d.Event = req.moment
+	}
+	if err != nil {
+		d.Decision, d.Reason = denied, err.Error()
+	}
+	a.decided(d)
+	if err != nil {
+		return &auction.APIError{Code: codeKei, Message: "Kei did not allow that. Use the buttons"}
+	}
+	return nil
+}
+
+// showDo carries out the one tool of a moment. Money still waits for Yes, and so
+// does going on after a payout: only people can see that the change is out.
+func (a *Auction) showDo(t *turn, c auction.Command) error {
+	a.wrote(t, "\n") // his words come before his tool call
+	c = auction.Command{Action: c.Action}
+	wait, err := a.needsYes(c)
+	switch {
+	case err != nil:
+	case wait || c.Action == auction.ActContinue:
+		t.acted = true
+		err = a.askYes(c)
+	default:
+		t.acting = true
+		err = a.do(c)
+		t.acting = false
+		if err == nil {
+			t.blocked = t.blocked || t.lines == 0 // the app introduces it
+			a.opened(t)
+		}
+	}
+	a.decidedDo(t.request, c, err)
 	return err
 }
 
@@ -431,7 +594,13 @@ func (a *Auction) pedroDo(req *request, c auction.Command) error {
 	} else if !wait {
 		return a.do(c)
 	}
+	return a.askYes(c)
+}
+
+// askYes puts an action on the phone, where it waits for the host.
+func (a *Auction) askYes(c auction.Command) error {
 	p := &a.pedro
+	a.dropCard("replaced")
 	p.lastID++
 	p.card = &card{id: p.lastID, text: a.describe(c), command: c, about: a.situation(), untilMS: a.now() + cardLifeMS}
 	a.tellPedro()
@@ -448,11 +617,22 @@ func (a *Auction) AnswerCard(id int, yes bool) error {
 	}
 	c := p.card.command
 	p.card = nil
+	d := Decision{Event: "card", Tool: c.Action, Args: arguments(c), Card: id, Decision: allowed, By: byHost}
 	if !yes {
+		d.Decision = denied
+		a.decided(d)
 		a.tellPedro()
 		return nil
 	}
 	err := a.do(c)
+	if err != nil {
+		d.Decision, d.By, d.Reason = denied, byRules, "not saved"
+		var rule *auction.APIError
+		if errors.As(err, &rule) {
+			d.Reason = rule.Code
+		}
+	}
+	a.decided(d)
 	a.tellPedro()
 	return err
 }
@@ -460,7 +640,15 @@ func (a *Auction) AnswerCard(id int, yes bool) error {
 // dropStaleCard removes a card when what it was about has changed.
 func (a *Auction) dropStaleCard() {
 	if c := a.pedro.card; c != nil && c.about != a.situation() {
+		a.dropCard("the auction moved on")
+	}
+}
+
+// dropCard takes away a card that got no answer.
+func (a *Auction) dropCard(why string) {
+	if c := a.pedro.card; c != nil {
 		a.pedro.card = nil
+		a.decided(Decision{Event: "card", Tool: c.command.Action, Args: arguments(c.command), Card: c.id, Decision: denied, By: byApp, Reason: why})
 	}
 }
 
@@ -566,8 +754,8 @@ func (a *Auction) playerName(id string) string {
 func (a *Auction) PedroReport(token, name string) (path string, ok bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	path, ok = a.pedro.reports[name]
-	if req := a.pedro.request; ok && name == "people" && token != "" && req != nil {
+	path, ok = a.pedro.Reports[name]
+	if req := a.pedro.acting; ok && name == "people" && req != nil && a.pedro.agent.Owns(token) {
 		req.private = true
 	}
 	return path, ok

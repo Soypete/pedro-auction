@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"syscall"
 	"time"
 
@@ -36,7 +37,8 @@ type options struct {
 	addr, prizes, log, voice string
 	players, published       string
 	containerHost            string
-	fresh, phone, pi         bool
+	fresh, phone, pi, show   bool
+	thinking                 string
 	model                    banter.Model
 }
 
@@ -54,10 +56,15 @@ func main() {
 	flag.StringVar(&o.sttURL, "stt-url", "", "speech server base URL, on this computer only (empty hides the TV microphone)")
 	flag.StringVar(&o.containerHost, "container-host", "", "inside a container, its name for the computer it runs on, such as host.containers.internal; allowed in -stt-url")
 	flag.StringVar(&o.published, "published", "", "inside a container, the address:port list people open; everybody then needs the host key")
-	flag.BoolVar(&o.pi, "pi", false, "let the host ask Pedro (Pi) from the phone; needs scripts/pi.sh and -model-url")
+	flag.BoolVar(&o.pi, "pi", false, "run Pedro (Pi), the auctioneer; needs scripts/pi.sh and -model-url")
+	flag.BoolVar(&o.show, "show", true, "with -pi: Pedro runs the auction. false: the host does, and Pedro only answers")
+	flag.StringVar(&o.thinking, "thinking", "off", "how much Pi thinks about the host's requests: off, minimal, low, medium or high")
 	schedule := flag.String("steals", "8,16,24", "steals after these completed item counts (empty disables for new auctions)")
 	reportPath := flag.String("report", "", "rebuild CSV reports from this auction log and exit")
 	flag.Parse()
+	if !slices.Contains([]string{"off", "minimal", "low", "medium", "high"}, o.thinking) {
+		log.Fatal("-thinking is off, minimal, low, medium or high")
+	}
 	if *reportPath != "" {
 		if err := report.Rebuild(*reportPath); err != nil {
 			log.Fatal(err)
@@ -146,9 +153,9 @@ func run(o options) error {
 	a.EnableBanter(ctx, o.model)
 	port := ln.Addr().(*net.TCPAddr).Port
 	if o.pi && o.model.URL != "" {
-		log, err := startPedro(ctx, a, o.log, inside.Addr().(*net.TCPAddr).Port, o.model)
+		log, err := startPedro(ctx, a, o, inside.Addr().(*net.TCPAddr).Port)
 		if err != nil { // never a reason to stop the auction
-			fmt.Fprintln(os.Stderr, "Ask Pedro is off:", err)
+			fmt.Fprintln(os.Stderr, "Pedro is off:", err)
 		} else {
 			defer log.Close()
 		}
@@ -219,13 +226,14 @@ func loadPlayers(path string) ([]auction.Guest, error) {
 	return guests, nil
 }
 
-// speaker makes new clips with llama-tts, or with the speech server when that is
-// not installed, as in a container. Without either there are no jokes.
+// speaker makes new clips with the speech server, which has the model loaded, or
+// with llama-tts, which loads it for every clip. Without either Pedro is silent and
+// there are no jokes.
 func speaker(o options) (voice.Generator, error) {
-	if voice.Installed() {
-		return voice.LlamaTTS{}, nil
-	}
 	if o.sttURL == "" {
+		if voice.Installed() {
+			return voice.LlamaTTS{}, nil
+		}
 		return nil, nil
 	}
 	url, err := speech.SpeechURL(o.sttURL, o.containerHost)

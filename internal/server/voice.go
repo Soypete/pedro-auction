@@ -68,6 +68,14 @@ func (a *Auction) announce(ev auction.Event, previous string) {
 		a.room.speak(ev.Seq, mustJSON(voice.Message{ID: ev.Seq * 16, Group: "other", Replace: true, URLs: []string{}}))
 		return
 	}
+	if a.introduces(ev) {
+		return
+	}
+	a.cue(ev, previous, first)
+}
+
+// cue queues the app's own clips for an event.
+func (a *Auction) cue(ev auction.Event, previous string, first bool) {
 	c := voice.Cue{Steal: ev.Steal != 0 || (ev.Type == auction.EvUnsold && ev.Lot == 0), Seq: ev.Seq, Kind: ev.Type, Player: ev.Player, Amount: ev.Amount, Lot: ev.Lot, Welcome: first}
 	if previous != a.state.Phase {
 		c.Entered = a.state.Phase

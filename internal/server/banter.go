@@ -81,7 +81,7 @@ func (a *Auction) updateBanter() {
 func (a *Auction) tryBanter(now int64) {
 	b, s := &a.live, &a.state
 	lot := s.CurrentLot
-	if !b.on || s.Steal != 0 || s.Phase != auction.PhaseBidding || s.Muted || s.Paused || lot == 0 ||
+	if a.showOn() && a.pedro.agent.Ready() || !b.on || s.Steal != 0 || s.Phase != auction.PhaseBidding || s.Muted || s.Paused || lot == 0 ||
 		b.played[lot] >= 2 || now-b.last < 6000 || s.DeadlineMS-now < 14000 {
 		return
 	}

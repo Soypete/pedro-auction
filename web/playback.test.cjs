@@ -36,7 +36,7 @@ function room() {
   load('voice', {Audio});
   const state = event_seq => send('message', {event_seq});
   const clip = (id, group, ...urls) => send('voice', {id, group, urls});
-  return {window, audio, clip, state};
+  return {window, audio, clip, state, hush: () => send('hush', {})};
 }
 
 test('bid, call and sale cut lower priorities without replaying stale amounts', () => {
@@ -75,6 +75,35 @@ test('the next start cuts welcome, plays just the intro and rejects delayed clip
   state(4);
   clip(48, 'bid', 'stale');
   assert.equal(audio.src, '');
+});
+
+test("Pedro's lines wait for the call, end with the next event and stop when told", () => {
+  const {window, audio, clip, state, hush} = room();
+  state(1);
+  clip(16, 'bid', 'name', 'amount');
+  clip(16, 'show', 'line');
+  clip(16, 'show', 'second');
+  assert.equal(audio.src, 'name');
+  audio.onended();
+  audio.onended();
+  assert.equal(audio.src, 'line');
+  audio.onended();
+  assert.equal(audio.src, 'second');
+  clip(32, 'bid', 'newer');
+  assert.equal(audio.src, 'newer'); // a bidder cuts him off
+  clip(16, 'show', 'stale');
+  audio.onended();
+  assert.equal(audio.src, '');
+  window.auctionCapturing = true;
+  clip(32, 'chat', 'over a bidder');
+  assert.equal(audio.src, '');
+  window.auctionCapturing = false;
+  clip(32, 'chat', 'chat');
+  assert.equal(audio.src, 'chat');
+  clip(32, 'show', 'next');
+  hush();
+  assert.equal(audio.src, '');
+  assert.equal(window.auctionSpeaking, false);
 });
 
 test('three consecutive mic failures pause for five seconds, manual off cancels retry', async () => {

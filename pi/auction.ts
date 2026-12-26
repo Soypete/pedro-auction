@@ -29,20 +29,23 @@ export class Auction {
   }
 
   report(name: string): Promise<string> {
-    return this.#request("GET", `/api/host/report/${encodeURIComponent(name)}`, undefined, (text, ended) => (ended ? text : undefined));
+    return this.#request("GET", `/api/host/report/${encodeURIComponent(name)}`, undefined, (text, ended) => (ended ? text : undefined), "read_report");
   }
 
-  // state reads the first event of the host page's stream, then hangs up.
-  state(): Promise<any> {
+  // state reads the first event of the host page's stream, then hangs up. tool is
+  // set when the model asked for it, so that Kei can be asked first.
+  state(tool?: string): Promise<any> {
     return this.#request("GET", "/api/host/events", undefined, (text) => {
       const event = text.split("\n\n").slice(0, -1).find((e) => e.startsWith("data: "));
       return event && JSON.parse(event.slice("data: ".length));
-    });
+    }, tool);
   }
 
-  #request<T>(method: string, path: string, body: string | undefined, read: (text: string, ended: boolean) => T | undefined): Promise<T> {
+  #request<T>(method: string, path: string, body: string | undefined, read: (text: string, ended: boolean) => T | undefined, tool?: string): Promise<T> {
     return new Promise((resolve, reject) => {
-      const headers = body === undefined ? this.#headers : { ...this.#headers, "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) };
+      const headers: Record<string, string | number> = { ...this.#headers };
+      if (tool) headers["X-Pedro-Tool"] = tool;
+      if (body !== undefined) { headers["Content-Type"] = "application/json"; headers["Content-Length"] = Buffer.byteLength(body); }
       const req = http.request(new URL(path, this.#base), { method, headers, agent: false }, (res) => {
         let text = "";
         if (method === "GET" && res.statusCode !== 200) return finish(() => reject(new Error(`HTTP ${res.statusCode}`)));

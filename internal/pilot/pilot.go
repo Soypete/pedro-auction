@@ -21,7 +21,22 @@ import (
 var (
 	ErrDown = errors.New("pi is not running")
 	ErrSlow = errors.New("pi took too long")
+	// ErrStopped means that the caller's context ended first. Pi dropped the
+	// request and is ready for the next one.
+	ErrStopped = errors.New("the request was stopped")
 )
+
+// abortWait is how long Pi gets to drop a request before it is replaced.
+const abortWait = time.Second
+
+// Prompt is one request. Thinking is one of Pi's levels; empty keeps the last
+// one. Said gets the answer piece by piece while the model writes it, with a
+// line break after each message.
+type Prompt struct {
+	Text     string
+	Thinking string
+	Said     func(string)
+}
 
 // Call is one finished tool call.
 type Call struct {
@@ -81,19 +96,21 @@ func (p *Pilot) set(proc *process) {
 	p.mu.Unlock()
 }
 
-// Ask puts one request to Pi and returns its last words. After an error the
-// process is replaced, so that nothing of the request can still happen.
-func (p *Pilot) Ask(ctx context.Context, text string) (string, error) {
+// Ask puts one request to Pi and returns its last words. When it returns, nothing
+// of the request can still happen: Pi has finished it or dropped it, or the
+// process is replaced.
+func (p *Pilot) Ask(ctx context.Context, prompt Prompt) (string, error) {
 	p.ask.Lock()
 	defer p.ask.Unlock()
+	if ctx.Err() != nil {
+		return "", ErrStopped
+	}
 	proc := p.current()
 	if proc == nil {
 		return "", ErrDown
 	}
-	ctx, cancel := context.WithTimeout(ctx, p.cfg.Timeout)
-	defer cancel()
-	answer, err := proc.prompt(ctx, text)
-	if err != nil {
+	answer, err := proc.prompt(ctx, prompt, p.cfg.Timeout)
+	if err != nil && !errors.Is(err, ErrStopped) {
 		p.set(nil)
 		proc.stop()
 	}
@@ -125,11 +142,12 @@ func (p *Pilot) keep(ctx context.Context) {
 }
 
 type process struct {
-	token  string
-	stdin  io.WriteCloser
-	events chan event
-	done   chan struct{}
-	stop   context.CancelFunc
+	token    string
+	thinking string // the level it was last told
+	stdin    io.WriteCloser
+	events   chan event
+	done     chan struct{}
+	stop     context.CancelFunc
 }
 
 type event struct {
@@ -146,6 +164,7 @@ type event struct {
 		StopReason string
 		Content    json.RawMessage
 	}
+	AssistantMessageEvent struct{ Type, Delta string }
 }
 
 type content struct{ Type, Text string }
@@ -234,6 +253,11 @@ func (p *Pilot) read(ctx context.Context, stdout io.Reader, out chan<- event) {
 				delete(calls, ev.ToolCallID)
 				p.cfg.Called(Call{c.at, ev.ToolName, c.args, words(ev.Result.Content), ev.IsError, time.Since(c.at)})
 			}
+		case "message_update":
+			if ev.AssistantMessageEvent.Type != "text_delta" {
+				continue
+			}
+			fallthrough
 		case "response", "message_end", "agent_settled":
 			select {
 			case out <- ev:
@@ -253,32 +277,53 @@ func (proc *process) send(command map[string]string) error {
 	return err
 }
 
-func (proc *process) prompt(ctx context.Context, text string) (string, error) {
-	if proc.send(map[string]string{"type": "prompt", "message": text}) != nil {
+func (proc *process) prompt(ctx context.Context, p Prompt, timeout time.Duration) (string, error) {
+	if p.Thinking != "" && p.Thinking != proc.thinking {
+		if proc.send(map[string]string{"type": "set_thinking_level", "level": p.Thinking}) != nil {
+			return "", ErrDown
+		}
+		proc.thinking = p.Thinking
+	}
+	if proc.send(map[string]string{"type": "prompt", "message": p.Text}) != nil {
 		return "", ErrDown
 	}
-	answer := ""
+	said := p.Said
+	if said == nil {
+		said = func(string) {}
+	}
+	answer, stopped, slow := "", ctx.Done(), time.After(timeout)
 	for {
 		select {
-		case <-ctx.Done():
+		case <-stopped:
+			if proc.send(map[string]string{"type": "abort"}) != nil {
+				return "", ErrDown
+			}
+			stopped, slow, said = nil, time.After(abortWait), func(string) {}
+		case <-slow:
 			return "", ErrSlow
 		case <-proc.done:
 			return "", ErrDown
 		case ev := <-proc.events:
 			switch {
+			case ev.Type == "message_update":
+				said(ev.AssistantMessageEvent.Delta)
+			case ev.Type == "agent_settled" && stopped == nil && ctx.Err() != nil:
+				return "", ErrStopped
+			case ev.Type == "agent_settled":
+				return answer, nil
+			case stopped == nil && ctx.Err() != nil: // only the end matters now
 			case ev.Type == "response" && !ev.Success:
 				return "", errors.New("pi refused the request")
 			case ev.Type == "message_end" && ev.Message.Role == "assistant":
 				if ev.Message.StopReason == "error" {
 					return "", errors.New("the model did not answer")
 				}
+				said("\n")
 				var parts []content
 				json.Unmarshal(ev.Message.Content, &parts)
-				if said := words(parts); said != "" {
-					answer = said
+				if text := words(parts); text != "" {
+					answer = text
 				}
-			case ev.Type == "agent_settled":
-				return answer, nil
 			}
 		}
 	}

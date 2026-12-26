@@ -8,13 +8,35 @@ import (
 // TokenHeader marks a request as Pi's. Its value is the running process's token.
 const TokenHeader = "X-Pedro-Token"
 
+// ToolHeader names the reading tool that a request of Pi's belongs to.
+const ToolHeader = "X-Pedro-Tool"
+
+const toolReport = "read_report"
+
+// asTool asks Kei before one of Pi's reading tools gets its answer. The phone's
+// own requests carry no such header, and neither does the state Pi gets with
+// every request; a report is always a tool's, so there Pi's token is enough.
+func asTool(a *Auction, tool string, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		token := r.Header.Get(TokenHeader)
+		if r.Header.Get(ToolHeader) != "" || token != "" && tool == toolReport {
+			if err := a.PedroMayUse(r.Context(), token, tool); err != nil {
+				answerAction(w, tool, err)
+				return
+			}
+		}
+		next(w, r)
+	}
+}
+
 // askPedro takes the phone's requests: open or cancel the listening window, a typed
-// question, or the wake word switch.
+// question, the wake word switch, or who runs the auction.
 func askPedro(a *Auction) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Listen *bool  `json:"listen"`
 			Wake   *bool  `json:"wake_word"`
+			Show   *bool  `json:"show"`
 			Text   string `json:"text"`
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxAction)).Decode(&req); err != nil {
@@ -25,6 +47,8 @@ func askPedro(a *Auction) http.HandlerFunc {
 		switch {
 		case req.Wake != nil:
 			a.SetWakeWord(*req.Wake)
+		case req.Show != nil:
+			err = a.SetShow(*req.Show)
 		case req.Listen == nil:
 			err = a.AskPedro(req.Text)
 		case *req.Listen:

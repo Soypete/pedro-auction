@@ -95,6 +95,12 @@ func (a *Auction) prompt(now int64) {
 		return
 	}
 	switch p.group {
+	case "next", "steal":
+		if a.showOn() {
+			return // Pedro opens the next one; nobody has to say it
+		}
+	}
+	switch p.group {
 	case "name":
 		if s.Phase != auction.PhaseBidding || s.HighBid != 0 || s.DeadlineMS-now <= 10000 {
 			return

@@ -54,10 +54,10 @@ func Handler(a *Auction, static fs.FS, access Access) http.Handler {
 	// Every host route belongs in here, behind the key.
 	host := http.NewServeMux()
 	host.HandleFunc("GET /host", page(static, "host.html"))
-	host.HandleFunc("GET /api/host/events", stream(a.subscribeHost))
+	host.HandleFunc("GET /api/host/events", asTool(a, "read_state", stream(a.subscribeHost)))
 	host.Handle("POST /api/host/action", hostAction(a))
 	host.Handle("POST /api/host/ask", askPedro(a))
-	host.HandleFunc("GET /api/host/report/{name}", report(a))
+	host.HandleFunc("GET /api/host/report/{name}", asTool(a, toolReport, report(a)))
 	guarded := sameOrigin.Handler(access.hostOnly(host))
 
 	mux := http.NewServeMux()
@@ -151,7 +151,7 @@ func hostAction(a *Auction) http.HandlerFunc {
 // comes from in every POST; anything else, such as a Pi without its token, may not act.
 func perform(a *Auction, r *http.Request, c auction.Command) error {
 	if token := r.Header.Get(TokenHeader); token != "" {
-		return a.PedroDo(token, c)
+		return a.PedroDo(r.Context(), token, c)
 	}
 	if r.Header.Get("Origin") == "" && r.Header.Get("Sec-Fetch-Site") == "" {
 		return &auction.APIError{Code: codeCrossOrigin, Message: onlyHostPage}
