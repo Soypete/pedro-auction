@@ -41,7 +41,8 @@ install)
 installed) [[ -f "$dir/$model" && -f "$dir/$projector" ]] && command -v llama-server >/dev/null ;;
 serve)
   "$0" installed || fail "The speech model or llama.cpp is missing. Run make speech-model first."
-  exec llama-server -m "$dir/$model" --mmproj "$dir/$projector" --host 127.0.0.1 --port "${SPEECH_PORT:-9931}" -ngl 99 -c 4096 -np 1
+  # Two places: a bidder is heard while Pedro's next line is being made.
+  exec llama-server -m "$dir/$model" --mmproj "$dir/$projector" --host 127.0.0.1 --port "${SPEECH_PORT:-9931}" -ngl 99 -c 8192 -np 2
   ;;
 *) fail "usage: scripts/speech.sh install|installed|serve" ;;
 esac
