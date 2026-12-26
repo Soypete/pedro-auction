@@ -85,8 +85,9 @@ Without a model, you run the auction with the buttons or your voice, and there a
 You open the first item. From then on Pedro does: he opens and introduces each item, reacts to bids now and then, wakes up a quiet room, cheers the winners, and puts payouts on your phone.
 
 - **To take over,** tap **Stop Pedro** or say "Pedro, stop" with the microphone on. He falls silent and the clock pauses. The microphone is closed while he speaks, so say it in a gap, or tap. **Let Pedro run**, or "Pedro, go on", hands it back. **Pause** stops the clock as before.
-- **Money and prizes wait for your Yes,** as before: payouts, gifts, steals, chip-ins and selling early. Going on after a payout waits too, because only you can see that the change is out.
-- **The app checks every sentence before it is spoken.** A name, price or item number that does not fit the moment, a "sold" or "going once" of his own, a hint at a surprise, or an unkind word: the line is dropped. The check is made of word lists, so it stops good lines too, and an odd one can still get through.
+- **Money and prizes wait for your Yes,** as before: payouts, gifts, steals, chip-ins and selling early. Going on after a payout waits too, also when you ask Pedro for it, because only you can see that the change is out.
+- **A late action is refused.** What you ask Pedro counts for the auction as it was then. If the item is over, or the clock was paused or something undone meanwhile, he does nothing and tells you to ask again.
+- **The app checks every sentence before it is spoken.** A name, price or item number that does not fit the moment, a price that nobody has bid yet, a "sold" or "going once" of his own, a hint at a surprise, or an unkind word: the line is dropped. The check is made of word lists, so it stops good lines too, and an odd one can still get through.
 - **The app never waits for him.** Pi is asked for the next item while the TV still celebrates, so that his words are ready. When an item is due and Pi has not opened it after 2.3 seconds, the app does, with its own introduction. The same goes when Pi or the model is down. Names and prices are called from the app's own clips.
 - **Bidders come first.** While Pedro speaks the microphone is closed, so that he cannot bid. During bidding he says a short line at most every six seconds, and none near the end.
 - `make up SHOW=off` keeps the auction in your hands. Pedro then only answers.
@@ -103,9 +104,9 @@ Pi has only the auction's tools: no shell, files or web. The app checks every ac
 
 ### Kei and Pi's tools
 
-With a Kei credential, `make up` keeps `kei-proxy` running in the container, and the app asks it about every tool call of Pi's. The tools are called `auction.start`, `auction.bid` and so on. Only a clear "allow" lets a call run. A "deny", or no answer, stops it and goes into `data/decisions.jsonl`, and the auction goes on without Pi's help. The app's own rules still apply after Kei's.
+With a Kei credential, `make up` keeps `kei-proxy` running in the container, and the app asks it about every tool call of Pi's. The tools are called `auction.start`, `auction.bid` and so on. Only one clear yes ("permit", or "allow") for that tool lets a call run. A no, an unclear answer or no answer stops it and goes into `data/decisions.jsonl`. The auction goes on, and your own buttons never ask Kei. When Kei stops something you asked Pedro for, the phone tells you to use the button. The app's own rules still apply after Kei's.
 
-**Until Kei knows these tools and a policy allows them, it denies them all.** *Not tried: we tested the check with a stand-in for Kei, and with a real `kei-proxy` that could not reach Kei.*
+**Until Kei knows these tools and a policy allows them, it denies them all.** We tried all 21 tools in the container with `kei-proxy` 0.22.2 and a real policy: it allowed the everyday ones and `payout`, which still waits for your Yes, and denied `transfer`, `settle`, `gift`, `steal`, `sold` and `continue`. Those you do with the buttons.
 
 ```sh
 make kei-tools   # writes data/kei-tools.json; needs Node
@@ -124,7 +125,7 @@ Then allow the tools [with a policy](https://docs.haikeilabs.com/kei/reference/p
 
 We tried this image in [OpenShell](https://docs.haikeilabs.com/quickstart/pi), which can limit the network to named servers. It did not start, so it is not included. For Pi in a sandbox, follow that quickstart.
 
-To run without a container you need Go, Node 22 and `make pi-install`. `make practice` is for trying things and `make party` for the real one.
+To run without a container you need Go, Node 22 and `make pi-install`. `make practice` is for trying things and `make party` for the real one. **Both open the port to your network,** for the phone. `make party PHONE=off` keeps it closed.
 
 ## Architecture
 
@@ -166,7 +167,7 @@ flowchart LR
 - **What is saved.** The app saves these in `data/`, and they stay until you delete it:
   - `party.jsonl` and the `party-*.csv` reports: names and how they sound, prizes, bids, winners and balances. Old auctions are kept as backups.
   - `mic.log`: for each clip, the time, length, how long it took, and the players heard. No audio and no other words.
-  - `pi.log`: each tool Pi used, with names and amounts. `decisions.jsonl`: what Pedro said, what was stopped and by whom, but not the words of a stopped line.
+  - `pi.log`: each tool Pi used, with players and amounts. `decisions.jsonl`: what Pedro said, what was stopped and by whom, but not the words of a stopped line. Anything that is not a real player or tool is written as "unknown".
   - `host.key`: the key in the phone link. `speech-server.log`: what the speech server prints.
 - **`cache/voice`** is separate from `data/`. It holds only made voices: the auctioneer's clips, with names, and Pedro's own lines, answers and jokes.
 - **What the model gets.** When Pedro runs the auction: the item's public name and clue, and the leader or winner with the price. Jokes: the public name, clue and state of the item, never a wrapped surprise or a player. Ask Pedro, by button, typing or by calling "Pedro" with the microphone on, and `make pi`: your words as text, the player names and how they sound, the current item and bid, and past winners and prices. Balances go only if Pi opens the people report, which it is told to do only for a question about someone's cash; that report has everyone's. A refusal that names one player's balance, such as a bid above it, can go too. No audio.
@@ -188,7 +189,7 @@ To forget a party, delete `data/` and `cache/`.
 
 ### How the figures were measured
 
-Each is one run on one Mac, in December 2026. Yours will differ a little: the voices come from your macOS and the speech model does not always answer the same. First run `make mic-clips`, and keep `make speech` running in another window.
+Each is one run on one Mac, in December 2026. Yours will differ a little: the voices come from your macOS and the speech model does not always answer the same. First run `make mic-clips`, and keep `make speech` running in another window. The four rows about whole auctions were measured at commit `94149bf`, and the first about Ask Pedro at `7aa8cbe`. "Opened" is when bidding starts; "first word" is when the clip was sent to the TV, and it needs the speech server.
 
 | Figure | How | Repeat it with |
 |---|---|---|
@@ -196,11 +197,12 @@ Each is one run on one Mac, in December 2026. Yours will differ a little: the vo
 | 40 of 72 right, 0 wrong | Two names per voice in nine kinds of made-up noise | `go run ./evals/mic -room` |
 | Both names in 0 of 10 | Two voices mixed at equal loudness | `go run ./evals/mic -multi` (also needs FFmpeg) |
 | 44 of 44 typed requests right | Which tool Pi picks for a typed sentence, with Qwen 3.8 27B, on throwaway auctions. Measured before Pi in a terminal became look-only; not run again since | `make pi-evals`, with `MODEL_URL` and `MODEL_NAME` |
-| Pi opened 28 of 31 items, the app the other 3. No wait over 3 seconds | A whole auction with Qwen 3.8 27B on a shared server that was idle: 28 items after the host's first, and 3 steal rounds. Pi is killed once and the model slowed down for three items on purpose | `make show-eval ARGS=-real`, with `MODEL_URL`, `MODEL_NAME` and `SPEECH_URL=http://127.0.0.1:9931` |
-| Pedro's first word 0.08 s after an item was due, 2.3 s at worst; 2.0 s after a sale, 3.1 s at worst | The same auction, half of the times below the first figure. After a sale the app's own call plays meanwhile. Time until the clip was sent to the TV | The same |
-| 21 of his lines dropped, 57 spoken | The same auction | The same |
-| 28 of 31, first word 0.08 s | The same auction with a stand-in for the model | `make show-eval` |
-| 38 of 38 requests to Ask Pedro right without thinking, 3.0 s to the action. With low thinking 34 right and 4 too late, 4.4 s | The same requests one at a time, so thinking is off | `node evals/pi/pedro.mjs -thinking=off` or `-thinking=low` |
+| Pi opened 24 of 31 items, the app the other 7. No wait over 3 seconds | A whole auction with Qwen 3.8 27B on a shared server that answered a tiny question in under a second: 28 items after the host's first, and 3 steal rounds. Pi is killed once and the model slowed down for three items on purpose | `SPEECH_URL=http://127.0.0.1:9931 make show-eval ARGS=-real`, with `MODEL_URL` and `MODEL_NAME` |
+| Pedro's first word 0.07 s after an item was due, 0.1 s at worst; 1.7 s after a sale, 3.3 s at worst | The same auction, half of the times below the first figure. After a sale the app's own call plays meanwhile. | The same |
+| 12 of his lines dropped, 58 spoken | The same auction | The same |
+| 28 of 31, first word 0.09 s | The same auction with a stand-in for the model | `SPEECH_URL=http://127.0.0.1:9931 make show-eval`. Without the speech server it reports no first word |
+| 37 of 38 requests to Ask Pedro right without thinking, 3.1 s to the action. The wrong one: a bare "forty five" set the asked price instead of asking who bids | Qwen 3.8 27B, one request at a time | `node evals/pi/pedro.mjs -at-once=1 -thinking=off`, with `MODEL_URL` and `MODEL_NAME` |
+| With low thinking 34 of 38 right and 4 too late, 4.4 s, so thinking is off | The same requests at the earlier commit `231c869`; not run again since | `node evals/pi/pedro.mjs -at-once=1 -thinking=low`, with the same two |
 | About 600 clips, no voice bid accepted | The log of the one real, loud party, where the one item opened went unsold after 30 seconds | **Cannot be repeated:** that log is private |
 
 Times for builds, downloads and voice clips are from one Mac too.
