@@ -105,6 +105,14 @@ up() { ./scripts/up.sh >output 2>&1 || fail "up.sh"; }
 up; has '-p 127.0.0.1:8080:8080 ' run.args; has '--read-only' run.args; has '--cap-drop ALL' run.args; has '--log-driver none' run.args
 hasnt MODEL_URL= run.args; hasnt kei.credential run.args; hasnt SPEECH_URL run.args
 PHONE=1 PORT=8090 NEW=1 up; has '-p 8090:8080' run.args; has 'PUBLISHED=127.0.0.1:8090,192.168.50.14:8090' run.args; has 'NEW=1' run.args
+# Only a clear yes opens the network, and an unclear word starts nothing.
+for word in 1 on yes true; do PHONE=$word up; has '-p 8080:8080' run.args; done
+for word in "" off 0 no false; do PHONE=$word up; has '-p 127.0.0.1:8080:8080 ' run.args; hasnt 192.168.50.14 run.args; done
+/bin/rm run.args
+for word in maybe OFF 2 " "; do
+  if PHONE=$word ./scripts/up.sh >output 2>&1; then fail "took PHONE=$word"; fi
+  has 'is not clear' output; [[ ! -e run.args ]] || fail "started with PHONE=$word"
+done
 MODEL_URL=http://localhost:8081/v1 MODEL_NAME=q up; has 'MODEL_URL=http://host.containers.internal:8081/v1' run.args; has 'MODEL_NAME=q' run.args
 MODEL_URL=https://models.example/v1 up; has 'MODEL_URL=https://models.example/v1' run.args
 mkdir -p home/.candy-auctioneer; echo secret-credential > home/.candy-auctioneer/kei.credential

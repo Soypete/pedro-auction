@@ -2,6 +2,7 @@
 # Builds the auction's container and runs it until Ctrl+C. Needs podman or docker
 # and nothing else: speech, a model and Kei are used when they are there.
 #   PHONE=1           open it to the networks this computer is on, for the host's phone
+#                     (1, on, yes or true; off, 0, no, false or nothing keeps it closed)
 #   NEW=1             start a new auction; the old one is kept as a backup
 #   PORT=8080         port on this computer
 #   MODEL_URL, MODEL_NAME    an OpenAI-compatible server, such as http://127.0.0.1:8081/v1
@@ -13,6 +14,11 @@ set -eu
 cd "$(dirname "$0")/.."
 fail() { echo "$*" >&2; exit 1; }
 on_off() { case "$1" in off | 0 | no | false) echo off ;; esac; }
+case "${PHONE:-}" in
+  1 | on | yes | true) phone=1 ;;
+  "" | off | 0 | no | false) phone= ;;
+  *) fail "PHONE=$PHONE is not clear. Use PHONE=1 to open the network, or leave PHONE out." ;;
+esac
 port=${PORT:-8080} image=${IMAGE:-candy-auctioneer}
 name=${NAME:-candy-auctioneer}
 speech_port=${SPEECH_PORT:-9931}
@@ -30,7 +36,7 @@ port_free() {
 # people_open lists the addresses people use; the app cannot see them itself.
 people_open() {
   published=127.0.0.1:$port
-  [[ -n "${PHONE:-}" ]] || return 0
+  [[ -n "$phone" ]] || return 0
   local wifi
   if command -v ipconfig >/dev/null; then
     wifi=$(ipconfig getifaddr "$(route -n get default 2>/dev/null | awk '/interface:/{print $2}')" 2>/dev/null || true)
@@ -110,7 +116,7 @@ fi
 people_open
 "$engine" build -t "$image" .
 
-if [[ -n "${PHONE:-}" ]]; then
+if [[ -n "$phone" ]]; then
   # Every network this computer is on: podman cannot publish one port twice.
   extra+=(-p "$port:8080")
 else

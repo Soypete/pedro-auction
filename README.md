@@ -24,7 +24,7 @@ To run it from a phone on the same Wi-Fi:
 make up PHONE=1
 ```
 
-This opens the port on every network the Mac is on. Scan the QR code, and read [Data privacy](#data-privacy) first. There is a short [host card](docs/host-card.md).
+This opens the port on every network the Mac is on. Without `PHONE`, or with `PHONE=off`, it stays closed. Scan the QR code, and read [Data privacy](#data-privacy) first. There is a short [host card](docs/host-card.md).
 
 Once the image is built, this needs no internet.
 
