@@ -59,6 +59,8 @@ func TestLiveLinesMatchTheState(t *testing.T) {
 		{"intro", open, "Item number seven, friends! It is Gummy Bear Mountain, a sugary summit!", nil},
 		{"intro with a price", open, "Bids open at twenty dollars!", ErrNumber},
 		{"payout", pot, "The pot pays ten dollars to everyone!", nil},
+		{"every single", pot, "Ten dollars to every single player!", nil},
+		{"single people", pot, "Ten dollars for the single ones!", ErrUnkind},
 		{"wrong payout", pot, "The pot pays twenty dollars to everyone!", ErrNumber},
 	} {
 		if got := c.f.Check(Tidy(c.line)); !errors.Is(got, c.want) || (got == nil) != (c.want == nil) {

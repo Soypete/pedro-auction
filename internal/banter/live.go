@@ -36,11 +36,12 @@ var (
 
 var (
 	// The clock is the app's, and so is every result.
-	clockCall  = regexp.MustCompile(`\bgoing,? (going|gone|once|twice)\b|\b(last|final) (call|chance|bid)\b|\b(closed|closing|paused|unsold|time is up|times up)\b`)
-	resultCall = regexp.MustCompile(`\b(sold|won|wins?|winners?|winning)\b|\b(goes|went|going) (home )?(to|with)\b|\btakes? (it|this|that|home)\b`)
-	noBids     = regexp.MustCompile(`\b(no|zero|any) bids?\b|\bno (one|takers)\b|\bnobody\b|\bfirst bid\b`)
-	promise    = regexp.MustCompile(`\b(free|discount|refund|bargain|half|double|triple|for nothing)\b`)
-	moneyMove  = regexp.MustCompile(`\b(pays?|paid|payout|pot|change|bank|cash|money|balance|wallet)\b`)
+	clockCall   = regexp.MustCompile(`\bgoing,? (going|gone|once|twice)\b|\b(last|final) (call|chance|bid)\b|\b(closed|closing|paused|unsold|time is up|times up)\b`)
+	resultCall  = regexp.MustCompile(`\b(sold|won|wins?|winners?|winning)\b|\b(goes|went|going) (home )?(to|with)\b|\btakes? (it|this|that|home)\b`)
+	noBids      = regexp.MustCompile(`\b(no|zero|any) bids?\b|\bno (one|takers)\b|\bnobody\b|\bfirst bid\b`)
+	promise     = regexp.MustCompile(`\b(free|discount|refund|bargain|half|double|triple|for nothing)\b`)
+	moneyMove   = regexp.MustCompile(`\b(pays?|paid|payout|pot|change|bank|cash|money|balance|wallet)\b`)
+	everySingle = regexp.MustCompile(`(?i)\bevery single\b`)
 	// Nobody told the app who is a he and who is a she.
 	gendered = regexp.MustCompile(`\b(he|she|him|her|his|hers|himself|herself|sir|madam|gentleman|lady|boy|girl)\b`)
 	deed     = regexp.MustCompile(`^([A-Z][A-Za-z']*) (takes?|leads?|bids?|has|gets?|got|grabs?|snags?|says?|wants?|owns?|is (in|leading|ahead|winning))\b`)
@@ -61,7 +62,7 @@ hot double triple half pound pounds
 
 // Tidy turns model text into plain words for the voice: no emoji, no markup.
 func Tidy(line string) string {
-	line = strings.NewReplacer("’", "'", "‘", "'", "—", ", ", "–", ", ", " - ", ", ", "…", "...", "&", " and ").Replace(line)
+	line = strings.NewReplacer("<think>", "", "</think>", "", "’", "'", "‘", "'", "—", ", ", "–", ", ", " - ", ", ", "…", "...", "&", " and ").Replace(line)
 	line = strings.Map(func(r rune) rune {
 		if unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsSpace(r) || strings.ContainsRune(".,!?'-$:;%#", r) {
 			return r
@@ -94,6 +95,7 @@ func (f Facts) Check(line string) error {
 		return err
 	}
 	low := strings.ToLower(line)
+	words = tokens(everySingle.ReplaceAllString(line, "every")) // the bare word is about people
 	if clockCall.MatchString(strings.ReplaceAll(low, "'", "")) || !f.Sold && resultCall.MatchString(low) || f.HasBid && noBids.MatchString(low) {
 		return ErrClaim
 	}
