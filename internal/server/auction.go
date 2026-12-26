@@ -245,8 +245,9 @@ func (a *Auction) roomJSON() []byte {
 		VoiceReady bool   `json:"voice_ready"`
 		WaitMS     int64  `json:"voice_wait_ms"`
 		EventSeq   int    `json:"event_seq"`
+		Moment     int    `json:"moment"`
 		EffectsOff bool   `json:"sfx_off,omitempty"`
-	}{auction.RoomView(a.state, a.now()), a.asked(), a.buildID, a.readyForVoice(), max(0, a.mic.readyAt-a.now()), a.state.Seq, a.effectsOff})
+	}{auction.RoomView(a.state, a.now()), a.asked(), a.buildID, a.readyForVoice(), max(0, a.mic.readyAt-a.now()), a.state.Seq, a.spokenMoment(), a.effectsOff})
 }
 
 func (a *Auction) subscribeHost() *subscriber { return a.subscribe(a.host, a.hostJSON) }

@@ -11,7 +11,7 @@
 
   const priority = {prompt: 0, sold: 6, call: 5, bid: 4, intro: 3, steal: 3, banter: 1};
   const rank = group => priority[group] ?? 2;
-  let newest = -1;
+  let newest = -1, moment = -1;
   const audio = new Audio();
   let queue = [], current = null, muted = false, last = -1, blocked = false;
   function talk(on) {
@@ -46,6 +46,9 @@
     // Finish a winning call, but never start a stale second clip.
     if (current && current.group !== 'sold' && current.group !== 'call') stop();
   }
+  // A line about how things stand, such as the asked price, ends when they change.
+  // The calls of the app tell of an event and carry no moment.
+  const passed = item => item.moment !== undefined && item.moment < moment;
   function clear() {
     queue = [];
     stop();
@@ -95,13 +98,18 @@
   stream.addEventListener('error', () => {
     window.auctionRoomState = null;
     clear();
-    last = newest = -1;
+    last = newest = moment = -1;
   });
   stream.addEventListener('message', event => {
     const state = window.auctionRoomState = JSON.parse(event.data);
     cancelPrompt();
     muted = !!state.muted;
     if (Number.isInteger(state.event_seq)) advance(state.event_seq);
+    if (Number.isInteger(state.moment)) {
+      moment = state.moment;
+      queue = queue.filter(item => !passed(item));
+      if (current && passed(current)) { stop(); next(); }
+    }
     if (muted) clear();
     else if (current && ['countdown', 'banter'].includes(current.group)) stop();
   });
@@ -114,13 +122,13 @@
     const msg = JSON.parse(event.data);
     // Go reserves sixteen ordered playback slots per auction event.
     const seq = Math.floor(msg.id / 16);
-    if (seq < newest || muted) return;
+    if (seq < newest || muted || passed(msg)) return;
     // Repeated reminders share a slot. Never queue one or let one
     // displace even the quietest other clip.
     if (msg.group === 'prompt') {
       if (seq !== newest || current || queue.length || blocked || !msg.urls.length ||
           window.auctionCapturing || window.auctionChecking || window.auctionMicOn === false) return;
-      queue.push({url: msg.urls[0], group: 'prompt', seq});
+      queue.push({url: msg.urls[0], group: 'prompt', seq, moment: msg.moment});
       next();
       return;
     }
@@ -131,7 +139,7 @@
       if (msg.group === 'chat' && (window.auctionCapturing || window.auctionChecking)) return;
       cancelPrompt();
       if (current && current.group === 'banter') stop();
-      if (queue.length < 4) queue.push({url: msg.urls[0], group: msg.group, seq});
+      if (queue.length < 4) queue.push({url: msg.urls[0], group: msg.group, seq, moment: msg.moment});
       next();
       return;
     }
@@ -151,7 +159,7 @@
     }
     if (blocked && queue.length && rank(group) >= rank(queue[0].group)) queue = [];
     const urls = group === 'intro' ? msg.urls.slice(0, 1) : msg.urls;
-    urls.forEach((url, i) => queue.push({url, group, seq, key: (msg.keys || [])[i]}));
+    urls.forEach((url, i) => queue.push({url, group, seq, moment: msg.moment, key: (msg.keys || [])[i]}));
     next();
   });
 })();

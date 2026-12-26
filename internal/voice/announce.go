@@ -9,10 +9,13 @@ import (
 
 // Message contains only cache URLs and playback instructions.
 type Message struct {
-	ID      int      `json:"id"`
-	Group   string   `json:"group"`
-	Replace bool     `json:"replace"`
-	URLs    []string `json:"urls"`
+	ID      int    `json:"id"`
+	Group   string `json:"group"`
+	Replace bool   `json:"replace"`
+	// Moment is set for a line about how things stand now. The TV drops it, waiting or
+	// playing, once the state has a later one. A call tells of an event and needs none.
+	Moment int      `json:"moment,omitempty"`
+	URLs   []string `json:"urls"`
 	// Keys names the line behind each URL, so the TV can match an effect to it.
 	Keys []string `json:"keys,omitempty"`
 }

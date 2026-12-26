@@ -113,11 +113,15 @@ func (a *Auction) audio(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, name, info.ModTime(), f)
 }
 
+// spokenMoment numbers what is true now, for the lines about it. It rises with every
+// event and every new asked price.
+func (a *Auction) spokenMoment() int { return a.state.Seq + a.mic.asks }
+
 // Timed clips use slots after committed calls and before the next event.
 // A room that joined during this state can hear new ticks, never old ones.
 func (a *Auction) timed(group, url string, slot int) {
 	seq := a.state.Seq
-	a.room.speak(seq+1, mustJSON(voice.Message{ID: seq*16 + slot, Group: group, Replace: true, URLs: []string{url}}))
+	a.room.speak(seq+1, mustJSON(voice.Message{ID: seq*16 + slot, Group: group, Replace: true, Moment: a.spokenMoment(), URLs: []string{url}}))
 }
 
 func (a *Auction) count(now int64) {

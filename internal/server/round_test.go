@@ -512,3 +512,73 @@ func TestLinesFollowTheAskedPrice(t *testing.T) {
 		t.Fatal("the line does not follow the asked price")
 	}
 }
+
+// Every line about how things stand carries its moment, and a new asked price is a
+// new moment for the TV although it is no event.
+func TestSpokenLinesCarryTheirMoment(t *testing.T) {
+	s := newShow(t, auctioneer)
+	s.act(openBen...)
+	got := func() (moments, lines []int) {
+		for len(s.room.messages) > 0 {
+			raw := string(<-s.room.messages)
+			var m struct{ Moment int }
+			if err := json.Unmarshal([]byte(raw[strings.Index(raw, "data: ")+6:]), &m); err != nil {
+				t.Fatal(err)
+			}
+			if strings.HasPrefix(raw, "event: voice") {
+				lines = append(lines, m.Moment)
+			} else if strings.HasPrefix(raw, "data: ") {
+				moments = append(moments, m.Moment)
+			}
+		}
+		return moments, lines
+	}
+	moments, _ := got()
+	now := moments[len(moments)-1]
+	s.a.mu.Lock()
+	f, _, _ := s.a.moment(momentBid)
+	turn := &turn{request: &request{moment: momentBid, begun: s.now}, facts: f, seq: s.a.state.Seq}
+	s.a.say(turn, spokenLine{"Who will give me $45?", "/audio/x.wav", 1000})
+	s.a.timed("banter", "/audio/y.wav", 6)
+	s.a.mu.Unlock()
+	if _, lines := got(); !slices.Equal(lines, []int{now, now}) {
+		t.Fatalf("lines of %v at moment %d", lines, now)
+	}
+	seq := s.a.state.Seq
+	s.act(auction.Command{Action: "ask", Amount: 50})
+	if moments, _ := got(); s.a.state.Seq != seq || len(moments) == 0 || moments[len(moments)-1] <= now {
+		t.Fatalf("moments %v after %d", moments, now)
+	}
+	if s.a.show.lineEnd > s.now {
+		t.Fatal("the show waits for a line that was cut off")
+	}
+}
+
+// A sale cuts off a long introduction. The next item must not wait for its end.
+func TestNoWaitForLinesThatWereCutOff(t *testing.T) {
+	s := newShow(t, auctioneer)
+	s.act(openBen...)
+	s.a.mu.Lock()
+	s.a.show.lineEnd = s.now + 25000 // three long sentences
+	s.a.mu.Unlock()
+	s.act(auction.Command{Action: "sold"})
+	s.pass(afterSaleMS + 4000)
+	if s.lot() != 2 {
+		t.Fatal("item 2 waits for an introduction that nobody hears")
+	}
+}
+
+// The first request can come before anything has happened in the auction.
+func TestFirstWordsCount(t *testing.T) {
+	m := newMicRig(t)
+	m.now += 5000
+	if err := m.a.OpenPedro(); err != nil {
+		t.Fatal(err)
+	}
+	m.now += 1000
+	err := m.does(auction.Command{Action: "start"})
+	m.says("start", 900, nil)
+	if *err != nil || m.lot() != 1 {
+		t.Fatalf("%v, item %d", *err, m.lot())
+	}
+}

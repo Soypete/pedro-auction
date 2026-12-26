@@ -172,6 +172,7 @@ func (a *Auction) setShow(on bool) error {
 	} else {
 		a.dropTurn()
 		s.openAt, s.askAt, s.introBy, s.noOpen = 0, 0, 0, ""
+		a.cutOff(a.now())
 		a.pedro.window = nil
 		if r := a.pedro.request; r != nil {
 			r.cancelled = true // it may not start the clock again, or answer
@@ -205,6 +206,10 @@ func (t *turn) release() {
 	}
 }
 
+// cutOff is told when the TV drops what Pedro was saying, so that nothing waits for
+// the end of lines that nobody hears.
+func (a *Auction) cutOff(now int64) { a.show.lineEnd = min(a.show.lineEnd, now) }
+
 // showEvent is told about every event, after it was applied and before the app
 // announces it.
 func (a *Auction) showEvent(ev auction.Event) {
@@ -212,6 +217,7 @@ func (a *Auction) showEvent(ev auction.Event) {
 	if !s.enabled {
 		return
 	}
+	a.cutOff(ev.TimeMS)
 	switch ev.Type {
 	case auction.EvMute, auction.EvUnmute, auction.EvVoiceMode:
 		return
@@ -597,7 +603,7 @@ func (a *Auction) say(t *turn, c spokenLine) {
 	a.decided(Decision{Event: t.request.moment, Tool: toolSay, Decision: allowed, By: byCheck, Said: c.line, MS: now - t.begun})
 	t.said = true
 	s.lineEnd = max(now, s.lineEnd, st.TimeMS+callMS) + c.length
-	a.room.speak(st.Seq+1, mustJSON(voice.Message{ID: st.Seq * 16, Group: group, URLs: []string{c.url}}))
+	a.room.speak(st.Seq+1, mustJSON(voice.Message{ID: st.Seq * 16, Group: group, Moment: a.spokenMoment(), URLs: []string{c.url}}))
 }
 
 // introduces says whether Pedro's own introduction takes the place of the app's.

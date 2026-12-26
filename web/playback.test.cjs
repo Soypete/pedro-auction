@@ -36,7 +36,7 @@ function room() {
   load('voice', {Audio});
   const state = event_seq => send('message', {event_seq});
   const clip = (id, group, ...urls) => send('voice', {id, group, urls});
-  return {window, audio, clip, state, hush: () => send('hush', {})};
+  return {window, audio, clip, state, send, hush: () => send('hush', {})};
 }
 
 test('bid, call and sale cut lower priorities without replaying stale amounts', () => {
@@ -104,6 +104,38 @@ test("Pedro's lines wait for the call, end with the next event and stop when tol
   hush();
   assert.equal(audio.src, '');
   assert.equal(window.auctionSpeaking, false);
+});
+
+test('a line ends with its moment, and the call before it plays on', () => {
+  const {window, audio, send} = room();
+  const state = (event_seq, moment) => send('message', {event_seq, moment});
+  const line = (id, group, moment, url) => send('voice', {id, group, moment, urls: [url]});
+  state(3, 3);
+  send('voice', {id: 48, group: 'bid', urls: ['name', 'forty']});
+  line(48, 'chat', 3, 'who gives 45');
+  state(3, 4); // the host asks for more
+  assert.equal(audio.src, 'name');
+  audio.onended();
+  assert.equal(audio.src, 'forty');
+  audio.onended();
+  assert.equal(audio.src, '');
+  line(48, 'chat', 3, 'late 45');
+  assert.equal(audio.src, '');
+  for (const group of ['chat', 'show', 'banter']) {
+    line(48 + 6, group, 4, 'who gives 50');
+    assert.equal(audio.src, 'who gives 50');
+    state(3, 5);
+    assert.equal(audio.src, '');
+    assert.equal(window.auctionSpeaking, false);
+    state(3, 4);
+    send('error', {}); // a new connection starts afresh
+    state(3, 4);
+  }
+  line(48, 'chat', 4, 'who gives 50');
+  state(3, 4); // nothing has changed
+  assert.equal(audio.src, 'who gives 50');
+  state(4, 5); // a bid
+  assert.equal(audio.src, '');
 });
 
 test('three consecutive mic failures pause for five seconds, manual off cancels retry', async () => {

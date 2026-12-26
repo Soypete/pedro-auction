@@ -210,7 +210,7 @@ func TestCountdown(t *testing.T) {
 			continue
 		}
 		n := int((30000 - now) / 1000)
-		want := voice.Message{ID: a.state.Seq*16 + 12 - n, Group: "countdown", Replace: true, URLs: []string{u["countdown/"+string(rune('0'+n))]}}
+		want := voice.Message{ID: a.state.Seq*16 + 12 - n, Group: "countdown", Replace: true, Moment: a.state.Seq, URLs: []string{u["countdown/"+string(rune('0'+n))]}}
 		if len(s.messages) != 1 || !bytes.Equal(<-s.messages, frame("event: voice\n", mustJSON(want))) {
 			t.Fatal(now, want)
 		}

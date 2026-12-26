@@ -121,6 +121,7 @@ type PedroSetup struct {
 func (a *Auction) EnablePedro(ctx context.Context, pi agent, setup PedroSetup) {
 	a.pedro = pedro{agent: pi, ctx: ctx, PedroSetup: setup}
 	a.show = show{enabled: setup.Show, on: setup.Show}
+	a.remember() // the first words may come before the first event
 }
 
 // pedroView is the phone's part of the state. The heard words go no further.

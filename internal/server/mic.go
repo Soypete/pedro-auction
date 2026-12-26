@@ -19,6 +19,7 @@ type microphone struct {
 	readyAt                        int64
 	clip                           *capture
 	serial, revision, changed, ask int
+	asks                           int // how often the host changed the asked price
 	recent                         map[string]int64
 	client                         *listen.Client
 	status                         string

@@ -31,7 +31,9 @@ func (a *Auction) setAsk(n int) error {
 	if n != a.asked() {
 		a.mic.revision++
 		a.mic.ask = n
+		a.mic.asks++
 		a.remember()
+		a.cutOff(a.now())
 		a.host.send(a.hostJSON(), 0)
 		a.room.send(a.roomJSON(), 0)
 	}
