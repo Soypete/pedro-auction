@@ -117,10 +117,10 @@ type spokenLine struct {
 	length int64
 }
 
-// showOn says whether Pedro runs the auction now. Until Pi has started once the
-// host runs it, as without a model.
+// showOn says whether the auction runs by itself now. Pi need not be there: the app
+// then does his part.
 func (a *Auction) showOn() bool {
-	return a.show.enabled && a.show.on && a.show.begun && a.pedro.started
+	return a.show.enabled && a.show.on && a.show.begun
 }
 
 // showState is for the phone: "" without a show, then waiting, on, alone (the app
@@ -153,7 +153,8 @@ func (a *Auction) setShow(on bool) error {
 		return notNow("Pedro does not run this auction")
 	}
 	s.on = on
-	a.decided(Decision{Event: "host", Tool: "run_show", Decision: map[bool]string{true: "started", false: "stopped"}[on], By: byHost})
+	a.newRound(a.now()) // whatever was asked before is over
+	a.decided(Decision{Event: "host", Tool: toolShow, Decision: map[bool]string{true: "started", false: "stopped"}[on], By: byHost})
 	live := slices.Contains([]string{auction.PhaseBidding, auction.PhaseGoingOnce, auction.PhaseGoingTwice}, a.state.Phase)
 	var err error
 	if on {
@@ -401,7 +402,7 @@ func (a *Auction) ask(moment string, now int64) {
 		now = a.show.openAt // people have waited since then
 	}
 	t := &turn{facts: facts, begun: now, deadline: now + lateMS, seq: a.state.Seq, stop: stop}
-	t.request = &request{moment: moment, turn: t, tool: tool, begun: now, stop: stop}
+	t.request = &request{moment: moment, turn: t, tool: tool, begun: now, stop: stop, asked: a.asOf()}
 	switch moment {
 	case momentOpen:
 		if a.now() < now {
@@ -614,7 +615,7 @@ func (a *Auction) opened(t *turn) {
 // moment gives the facts of a moment, the words for Pi, and the tool he may use.
 func (a *Auction) moment(moment string) (f banter.Facts, text, tool string) {
 	s := &a.state
-	f = banter.Facts{Secrets: a.unsoldSecrets(), Players: a.playerNames(), MostWord: lineWords, HasBid: s.HighBid != 0}
+	f = banter.Facts{Secrets: a.unsoldSecrets(), Players: a.playerNames(), Items: a.itemNames(), MostWord: lineWords, HasBid: s.HighBid != 0}
 	leader := a.playerName(s.HighBidder)
 	item := func(lot int) string {
 		for _, p := range s.Prizes {
@@ -636,21 +637,21 @@ func (a *Auction) moment(moment string) (f banter.Facts, text, tool string) {
 			return f, "open. Next is a steal round, not an item: whoever wins the bidding picks a prize that was already handed out, and its holder gets the money. Introduce the steal round in two short sentences, then call start.", tool
 		}
 		lot := s.Queue[0]
-		f.Numbers = []int{lot}
+		f.Lot = lot
 		return f, fmt.Sprintf("open. Next is item %d: %s. Introduce it in two short sentences, then call start.", lot, item(lot)), tool
 	case momentBid:
 		f.Names, f.MostWord = []string{leader}, bidWords
 		next := auction.HostView(*s, a.now()).MinBid
-		f.Numbers = []int{s.HighBid, next}
+		f.Lot, f.Amount, f.Ask = s.CurrentLot, s.HighBid, next
 		return f, fmt.Sprintf("bid. %s just bid $%d for %s. The next bid is $%d. React and invite others: one line, at most 8 words.", leader, s.HighBid, item(s.CurrentLot), next), ""
 	case momentQuiet:
 		f.MostWord = bidWords
 		next := auction.HostView(*s, a.now()).MinBid
-		f.Numbers = []int{next}
+		f.Lot, f.Amount, f.Ask = s.CurrentLot, s.HighBid, next
 		if s.HighBidder == "" {
 			return f, fmt.Sprintf("quiet. No bids yet for %s. The first bid is $%d. Make people want it: one line, at most 8 words.", item(s.CurrentLot), next), ""
 		}
-		f.Names, f.Numbers = []string{leader}, []int{s.HighBid, next}
+		f.Names = []string{leader}
 		return f, fmt.Sprintf("quiet. %s leads with $%d for %s. The next bid is $%d. Wake up the crowd: one line, at most 8 words.", leader, s.HighBid, item(s.CurrentLot), next), ""
 	case momentSold, momentSteal:
 		if len(s.Winners) == 0 {
@@ -668,7 +669,7 @@ func (a *Auction) moment(moment string) (f banter.Facts, text, tool string) {
 		if moment == momentSteal {
 			return f, fmt.Sprintf("steal. %s just stole %s. Cheer in one line, at most 10 words. Do not say who had it before.", winner, what), ""
 		}
-		f.Numbers = []int{w.Price}
+		f.Lot, f.Amount = w.Lot, w.Price
 		return f, fmt.Sprintf("sold. %s just got %s. Cheer in one line, at most 10 words.", winner, what), ""
 	case momentUnsold:
 		return f, "unsold. Nobody took that item; it comes back later. One cheerful line, at most 8 words. Tease nobody.", ""
@@ -676,7 +677,7 @@ func (a *Auction) moment(moment string) (f banter.Facts, text, tool string) {
 		f.Names, f.Sold = []string{leader}, true
 		return f, fmt.Sprintf("steal_pick. %s won the steal round and now picks a prize that was already handed out. Ask %s to pick: one line, at most 10 words.", leader, leader), ""
 	case momentPayout:
-		f.Payout, f.Numbers = true, []int{s.Payout.PerPerson}
+		f.Payout, f.Amount = true, s.Payout.PerPerson
 		if s.Payout.PerPerson == 0 {
 			return f, "payout. The pot is still too small to share, so it stays and grows. Say that cheerfully in one line, at most 10 words, then call payout.", auction.ActPayout
 		}

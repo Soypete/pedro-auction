@@ -147,7 +147,7 @@ func TestPedroWaitsForYesWhenMoneyMoves(t *testing.T) {
 		{"transfer", settling, "Ivy gives Ben 10", auction.Command{Action: "transfer", From: "ivy", Player: "ben", Amount: 10}, tap},
 		{"settle", paid, "settle", auction.Command{Action: "settle"}, tap},
 		{"payout", five, "pay out", auction.Command{Action: "payout"}, tap},
-		{"continue", append(five[:15:15], auction.Command{Action: "payout"}), "go on", auction.Command{Action: "continue"}, direct},
+		{"continue", append(five[:15:15], auction.Command{Action: "payout"}), "go on", auction.Command{Action: "continue"}, tap},
 		{"unknown", openBen, "double it", auction.Command{Action: "double"}, auction.CodeWrongPhase},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -264,7 +264,7 @@ func TestNoToolMovesMoneyWithoutYes(t *testing.T) {
 				continue
 			}
 			cards[moment+" "+action] = v.Card.Text
-			if err := r.a.AnswerCard(v.Card.ID, true); err != nil || money(r.a.state) == before {
+			if err := r.a.AnswerCard(v.Card.ID, true); err != nil || money(r.a.state) == before && action != "continue" {
 				t.Errorf("%s: %s after Yes: %v, or nothing moved", moment, action, err)
 			}
 			if action == "undo" && r.a.state.UndoTarget() == target {

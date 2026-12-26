@@ -62,6 +62,7 @@ type pedro struct {
 	private bool // the answer is for the phone only
 
 	speech speech
+	round  round
 }
 
 // askWindow is the time in which the next phrase belongs to Pedro.
@@ -69,6 +70,7 @@ type askWindow struct {
 	fromMS, untilMS int64
 	speaking        bool   // the auctioneer is talking, so the time has not started
 	prefix          string // the start of a request that was cut off
+	asked           asOf   // when that was
 	over            bool   // time is up; only a phrase that began before may still come
 }
 
@@ -79,6 +81,7 @@ type request struct {
 	turn   *turn  // set for the show: then tool is the only one he may use
 	tool   string
 	begun  int64
+	asked  asOf // the auction it was made for
 	stop   context.CancelFunc
 	slow   bool // stopped because an item was due
 
@@ -138,7 +141,7 @@ type cardView struct {
 
 func (a *Auction) pedroView() *pedroView {
 	p := &a.pedro
-	if p.agent == nil || !p.started && !p.agent.Ready() {
+	if p.agent == nil || !p.started && !p.agent.Ready() && !a.show.enabled {
 		return nil // the phone shows no Pedro until he has started once
 	}
 	v := &pedroView{Ready: p.agent.Ready(), Show: a.showState(), Listening: p.window != nil && !p.window.over, WakeWord: !p.wakeOff, Thinking: p.request != nil, Note: p.note, Heard: p.heard, Answer: p.answer, Private: p.private}
@@ -218,7 +221,7 @@ func (a *Auction) AskPedro(text string) error {
 		return notNow("Type a short question first")
 	}
 	a.pedro.window = nil
-	a.startPedro(text)
+	a.startPedro(text, a.asOf())
 	return nil
 }
 
@@ -266,7 +269,11 @@ func (a *Auction) SlowLane(text string, startedMS, clipMS int64) bool {
 			a.pedro.note = err.Error()
 			a.tellPedro()
 		} else {
-			a.startPedro(strings.TrimSpace(w.prefix + " " + text))
+			asked := a.heardAt(startedMS)
+			if w.prefix != "" {
+				asked = w.asked
+			}
+			a.startPedro(strings.TrimSpace(w.prefix+" "+text), asked)
 		}
 		return true
 	}
@@ -290,11 +297,11 @@ func (a *Auction) SlowLane(text string, startedMS, clipMS int64) bool {
 		a.clearPedro()
 		a.pedro.window = &askWindow{fromMS: now, untilMS: now + askWindowMS}
 		if !alone {
-			a.pedro.window.prefix, a.pedro.heard = text, text
+			a.pedro.window.prefix, a.pedro.window.asked, a.pedro.heard = text, a.heardAt(startedMS), text
 		}
 		a.tellPedro()
 	default:
-		a.startPedro(text)
+		a.startPedro(text, a.heardAt(startedMS))
 	}
 	return true
 }
@@ -319,11 +326,11 @@ func (a *Auction) Speaking(on bool) {
 }
 
 // startPedro hands the request over. The caller holds mu.
-func (a *Auction) startPedro(text string) {
+func (a *Auction) startPedro(text string, asked asOf) {
 	a.clearPedro()
 	a.dropTurn() // the host comes before the show
 	ctx, stop := context.WithCancel(a.pedro.ctx)
-	req := &request{text: text, moment: momentQuestion, begun: a.now(), stop: stop}
+	req := &request{text: text, moment: momentQuestion, begun: a.now(), asked: asked, stop: stop}
 	a.pedro.request, a.pedro.heard = req, text
 	a.shareModel()
 	a.tellPedro()
@@ -379,7 +386,7 @@ func (a *Auction) finishPedro(req *request, answer string, err error) {
 	case req.actions == 0 && claim.MatchString(strings.ReplaceAll(answer, "’", "'")):
 		p.note = "Pedro did not do it. Ask again or use the buttons"
 	default:
-		p.answer, p.private = answer, req.private || !speakable(answer) || !speakable(req.text)
+		p.answer, p.private = answer, req.private || !speakable(answer) || !speakable(req.text) || a.ledger().Check(answer) != nil
 		if !p.private {
 			a.prepareSpeech(answer)
 		}
@@ -432,7 +439,8 @@ const longestClipMS = 25000
 
 // needsYes says whether an action has to wait for the host. It tries the action on
 // a copy and compares the money and the prizes, so it holds for every action there
-// is or will be, undo included.
+// is or will be, undo included. Going on after a payout waits as well: only people
+// can see that the change is out.
 func (a *Auction) needsYes(c auction.Command) (bool, error) {
 	events, err := a.decide(c)
 	if err != nil {
@@ -442,7 +450,7 @@ func (a *Auction) needsYes(c auction.Command) (bool, error) {
 	for _, ev := range events {
 		after = auction.Apply(after, ev)
 	}
-	return c.Override || !auction.SameMoney(a.state, after), nil
+	return c.Override || c.Action == auction.ActContinue || !auction.SameMoney(a.state, after), nil
 }
 
 // PedroDo carries out an action that Pi asked for, or turns it into a card for
@@ -489,6 +497,7 @@ func (a *Auction) PedroDo(ctx context.Context, token string, c auction.Command) 
 	err = a.pedroDo(req, c)
 	a.decidedDo(req, c, err)
 	if err == nil {
+		req.asked = a.asOf() // his own action is no surprise to him
 		req.outcome = "Done: " + a.describe(c)
 	} else {
 		req.stopped, req.outcome = true, err.Error()
@@ -517,6 +526,9 @@ func (a *Auction) pedroMay(token string, c auction.Command) (*request, error) {
 		return nil, notNow("No request is open")
 	case req.turn != nil && c.Action != req.tool:
 		err = notNow("The auctioneer may not do that now")
+	case a.outdated(req.asked, c):
+		err = notNow("The auction has moved on since that was asked. Ask again")
+		req.stopped, req.outcome = true, err.Error()
 	case req.stopped || req.actions >= mostActions:
 		err = notNow("Nothing more in this request. Tell the host")
 	}
@@ -564,15 +576,15 @@ func (a *Auction) PedroMayUse(ctx context.Context, token, tool string) error {
 	return nil
 }
 
-// showDo carries out the one tool of a moment. Money still waits for Yes, and so
-// does going on after a payout: only people can see that the change is out.
+// showDo carries out the one tool of a moment. What needs the host's Yes still
+// waits for it.
 func (a *Auction) showDo(t *turn, c auction.Command) error {
 	a.wrote(t, "\n") // his words come before his tool call
 	c = auction.Command{Action: c.Action}
 	wait, err := a.needsYes(c)
 	switch {
 	case err != nil:
-	case wait || c.Action == auction.ActContinue:
+	case wait:
 		t.acted = true
 		err = a.askYes(c)
 	default:

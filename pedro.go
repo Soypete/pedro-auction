@@ -24,7 +24,7 @@ const (
 )
 
 // startPedro runs Pi beside the auction and logs its tool calls next to the
-// event log: time, tool, arguments, result and duration, never what was said. The
+// event log: time, tool, known arguments, result and duration, never what was said. The
 // decisions about them, and about Pedro's own lines, go to a second log.
 func startPedro(ctx context.Context, a *server.Auction, o options, port int) (io.Closer, error) {
 	log, err := openLog(o.log, "pi.log")
@@ -42,7 +42,7 @@ func startPedro(ctx context.Context, a *server.Auction, o options, port int) (io
 		TokenEnv: "PEDRO_TOKEN",
 		Timeout:  piTimeout,
 		Restart:  piRestart,
-		Called:   func(c pilot.Call) { json.NewEncoder(log).Encode(logged(c)) },
+		Called:   func(c pilot.Call) { json.NewEncoder(log).Encode(logged(a, c)) },
 	})
 	csv := report.Paths(o.log)
 	setup := server.PedroSetup{
@@ -75,21 +75,24 @@ func (c closers) Close() error {
 }
 
 type loggedCall struct {
-	Time   string          `json:"time"`
-	Tool   string          `json:"tool"`
-	Args   json.RawMessage `json:"args,omitempty"`
-	Result string          `json:"result"`
-	MS     int64           `json:"ms"`
+	Time   string         `json:"time"`
+	Tool   string         `json:"tool"`
+	Args   map[string]any `json:"args,omitempty"`
+	Result string         `json:"result"`
+	MS     int64          `json:"ms"`
 }
 
-func logged(c pilot.Call) loggedCall {
-	result := []rune(c.Result)
-	switch { // a success carries the whole state, which the event log has
+// logged leaves out the text of a result: it can repeat what Pi was told.
+func logged(a *server.Auction, c pilot.Call) loggedCall {
+	result := "failed"
+	switch {
 	case strings.HasPrefix(c.Result, "Not done yet"):
-		result = []rune("needs tap")
+		result = "needs tap"
 	case strings.HasPrefix(c.Result, "Refused"):
+		result = "refused"
 	case !c.Failed:
-		result = []rune("ok")
+		result = "ok"
 	}
-	return loggedCall{c.At.Format("2006-01-02T15:04:05.000Z07:00"), c.Tool, c.Args, string(result[:min(len(result), 200)]), c.Took.Milliseconds()}
+	tool, args := a.KnownCall(c.Tool, c.Args)
+	return loggedCall{c.At.Format("2006-01-02T15:04:05.000Z07:00"), tool, args, result, c.Took.Milliseconds()}
 }

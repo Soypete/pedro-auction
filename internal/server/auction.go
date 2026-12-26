@@ -202,6 +202,7 @@ func (a *Auction) commit(events []auction.Event) error {
 	for _, ev := range events {
 		previous := a.state.Phase
 		a.state = auction.Apply(a.state, ev)
+		a.moved(ev)
 		a.micChanged(ev)
 		a.dropStaleCard()
 		a.showEvent(ev)

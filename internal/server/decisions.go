@@ -1,6 +1,9 @@
 package server
 
 import (
+	"encoding/json"
+	"slices"
+
 	"github.com/Soypete/pedro-auction/internal/auction"
 )
 
@@ -22,17 +25,18 @@ type Decision struct {
 }
 
 const (
-	allowed = "allowed"
-	denied  = "denied"
-	waiting = "waits for yes"
-	appLine = "app goes on"
-	toolSay = "say"
-	byApp   = "app"        // the app's clock and fallback
-	byCheck = "line check" // names, numbers and claims against the state
-	byRules = "app rules"
-	byKei   = "kei"
-	byHost  = "host"
-	codeKei = "kei_denied"
+	allowed  = "allowed"
+	denied   = "denied"
+	waiting  = "waits for yes"
+	appLine  = "app goes on"
+	toolShow = "run_show"
+	toolSay  = "say"
+	byApp    = "app"        // the app's clock and fallback
+	byCheck  = "line check" // names, numbers and claims against the state
+	byRules  = "app rules"
+	byKei    = "kei"
+	byHost   = "host"
+	codeKei  = "kei_denied"
 )
 
 // decided logs one decision. The caller holds mu.
@@ -41,7 +45,62 @@ func (a *Auction) decided(d Decision) {
 		return
 	}
 	d.Time, d.Seq = clock(a.now()), a.state.Seq
+	d.Tool, d.Args = a.known(d.Tool, d.Args)
 	a.pedro.Decided(d)
+}
+
+const unknown = "unknown"
+
+// piTools are the tools Pi has, as in pi/tools.json.
+var piTools = []string{"read_state", toolReport, auction.ActStart, auction.ActBid, auction.ActPause, auction.ActResume, auction.ActSold, auction.ActUndo,
+	auction.ActSkip, auction.ActTransfer, auction.ActSettle, auction.ActGift, auction.ActPayout, auction.ActContinue, auction.ActSteal, auction.ActMute,
+	auction.ActUnmute, "toggle_voice_bids", "ask", actToggleBanter, actToggleEffects}
+
+// known keeps the words of a guest or of the model out of a log: of a tool call only
+// a real tool's name, real players, numbers and yes or no are left.
+func (a *Auction) known(tool string, args map[string]any) (string, map[string]any) {
+	if tool != "" && tool != toolSay && tool != toolShow && !slices.Contains(piTools, tool) {
+		tool = unknown
+	}
+	kept := map[string]any{}
+	for name, v := range args {
+		switch v := v.(type) {
+		case int, float64, bool:
+		case string:
+			switch name {
+			case "player", "from":
+				if !slices.ContainsFunc(a.state.Players, func(p auction.Player) bool { return p.ID == v }) {
+					kept[name] = unknown
+					continue
+				}
+			case "name":
+				if _, ok := a.pedro.Reports[v]; !ok {
+					kept[name] = unknown
+					continue
+				}
+			default:
+				continue
+			}
+		default:
+			continue
+		}
+		if slices.Contains([]string{"player", "from", "name", "amount", "lot", "override"}, name) {
+			kept[name] = v
+		}
+	}
+	if len(kept) == 0 {
+		return tool, nil
+	}
+	return tool, kept
+}
+
+// KnownCall is a tool call of Pi's as it may be logged.
+func (a *Auction) KnownCall(tool string, raw json.RawMessage) (string, map[string]any) {
+	var args map[string]any
+	json.Unmarshal(raw, &args) // what is no object has nothing to keep
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.known(tool, args)
 }
 
 func arguments(c auction.Command) map[string]any {

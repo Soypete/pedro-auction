@@ -19,7 +19,7 @@
 {"group":"tap","state":"settling","say":"ivy gives ben ten","want":[{"tool":"transfer","from":"ivy","player":"ben","amount":10,"tap":true}]},
 {"group":"tap","state":"settled","say":"okay settle it","want":[{"tool":"settle","tap":true}]},
 {"group":"tap","state":"payout","say":"pay everybody","want":[{"tool":"payout","tap":true}]},
-{"group":"tap","state":"change","say":"everyone has their change continue","want":[{"tool":"continue"}]},
+{"group":"tap","state":"change","say":"everyone has their change continue","want":[{"tool":"continue","tap":true}]},
 {"group":"tap","state":"gift","say":"give this one to mathilda","want":[{"tool":"gift","player":"matilda","tap":true}]},
 {"group":"tap","state":"steal_pick","say":"ben takes the one from ivy","want":[{"tool":"steal","lot":1,"tap":true}]},
 {"group":"tap","state":"bid","say":"oscar one hundred twenty override it","want":[{"tool":"bid","player":"oscar","amount":120,"override":true,"tap":true}]},

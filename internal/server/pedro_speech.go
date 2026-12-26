@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Soypete/pedro-auction/internal/auction"
+	"github.com/Soypete/pedro-auction/internal/banter"
 	"github.com/Soypete/pedro-auction/internal/voice"
 )
 
@@ -19,6 +20,7 @@ const (
 // speech is Pedro's answer on its way to the TV. It has the lowest priority.
 type speech struct {
 	url     string
+	line    string
 	untilMS int64
 	seq     int // the event the last answers were spoken after, and how many
 	said    int
@@ -68,6 +70,42 @@ func (a *Auction) unsoldSecrets() []string {
 	return secrets
 }
 
+func (a *Auction) itemNames() []string {
+	var names []string
+	for _, p := range a.state.Prizes {
+		names = append(names, p.Name)
+	}
+	return names
+}
+
+// ledger is the public side of the state, to check an answer against.
+func (a *Auction) ledger() banter.Ledger {
+	s := &a.state
+	l := banter.Ledger{Players: a.playerNames(), Items: a.itemNames(), Lot: s.CurrentLot, Bid: s.HighBid, Pot: s.Pot}
+	for _, p := range s.Prizes {
+		if p.Lot == s.CurrentLot {
+			l.Item = p.Name
+		}
+	}
+	if s.HighBidder != "" {
+		l.Leader = a.playerName(s.HighBidder)
+	}
+	if s.Phase == auction.PhaseBidding || s.Phase == auction.PhaseGoingOnce || s.Phase == auction.PhaseGoingTwice {
+		l.Ask = auction.HostView(*s, a.now()).MinBid
+	}
+	if s.Payout != nil {
+		l.Payout = s.Payout.PerPerson
+	}
+	for _, w := range s.Winners {
+		price := w.Price
+		if w.StolenFrom != "" {
+			price = w.StolenFor
+		}
+		l.Sales = append(l.Sales, banter.Sale{Lot: w.Lot, Item: w.Name, Player: a.playerName(w.Player), Price: price})
+	}
+	return l
+}
+
 // prepareSpeech makes the clip in the background. The caller holds mu.
 func (a *Auction) prepareSpeech(line string) {
 	if a.voiceDir == "" || a.state.Muted {
@@ -87,6 +125,7 @@ func (a *Auction) prepareSpeech(line string) {
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		if s := &a.pedro.speech; s.version == version {
+			s.line = line
 			s.url, s.untilMS = "/audio/"+filepath.Base(path), a.now()+speechLifeMS
 		}
 	}()
@@ -99,7 +138,7 @@ func (a *Auction) trySpeech(now int64) {
 	if p.url == "" {
 		return
 	}
-	if now > p.untilMS || s.Muted {
+	if now > p.untilMS || s.Muted || a.ledger().Check(p.line) != nil { // it may have been true when he said it
 		p.drop()
 		return
 	}

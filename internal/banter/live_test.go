@@ -7,13 +7,14 @@ import (
 
 func TestLiveLinesMatchTheState(t *testing.T) {
 	bid := Facts{Public: "Gummy Bear Mountain. A 3 pound pile of bears.", Secrets: []string{"Chocolate Coins"}, Players: []string{"Ben", "Ivy", "Nora", "Will"},
-		Names: []string{"Ben"}, Numbers: []int{45, 50}, HasBid: true, MostWord: 14}
+		Items: []string{"Gummy Bear Mountain", "Licorice Rope"},
+		Names: []string{"Ben"}, Lot: 7, Amount: 45, Ask: 50, HasBid: true, MostWord: 14}
 	sold := bid
-	sold.Sold = true
+	sold.Sold, sold.Ask = true, 0
 	open := bid
-	open.Names, open.Numbers, open.HasBid, open.MostWord = nil, []int{7}, false, 30
+	open.Names, open.Amount, open.Ask, open.HasBid, open.MostWord = nil, 0, 0, false, 30
 	pot := open
-	pot.Payout, pot.Numbers = true, []int{10}
+	pot.Payout, pot.Amount = true, 10
 	for _, c := range []struct {
 		name string
 		f    Facts
@@ -36,6 +37,27 @@ func TestLiveLinesMatchTheState(t *testing.T) {
 		{"nobody we know at the start", bid, "Alex takes the lead!", ErrName},
 		{"possessive", bid, "That is Ivy's favorite!", ErrName},
 		{"a name that is a word", bid, "Who will jump in?", nil},
+		{"small letters", bid, "ivy leads!", ErrName},
+		{"small letters, later", bid, "Hooray, nora has it!", ErrName},
+		{"capitals", bid, "IVY leads!", ErrName},
+		{"half a name's case", bid, "iVy, higher!", ErrName},
+		{"without the apostrophe", bid, "That is ivys favorite!", ErrName},
+		{"a stranger in small letters", bid, "wow, alex leads!", ErrName},
+		{"will as a name", bid, "Look, will leads!", ErrName},
+		{"next price as his bid", bid, "Ben bids $50!", ErrNumber},
+		{"next price in words", bid, "Ben is in at fifty dollars!", ErrNumber},
+		{"next price as the bid", bid, "The bid is fifty!", ErrNumber},
+		{"next price alone", bid, "Fifty dollars!", ErrNumber},
+		{"next price, said to be next", bid, "Next bid is fifty dollars!", nil},
+		{"asks for the next price", bid, "Do I hear fifty?", nil},
+		{"asks for what is bid already", bid, "Who will give me 45?", ErrNumber},
+		{"beat it", bid, "Who can beat 45?", nil},
+		{"beat the wrong one", bid, "Who can beat fifty?", ErrNumber},
+		{"item number as money", open, "Bids open at seven dollars!", ErrNumber},
+		{"another item's number", open, "Here is item eight!", ErrNumber},
+		{"item one", open, "Here is item one!", ErrNumber},
+		{"another item", bid, "Who wants the licorice rope?", ErrName},
+		{"outbid", bid, "Ben is out!", ErrClaim},
 		{"sale", bid, "Sold to Ben!", ErrClaim},
 		{"winner", bid, "Ben wins!", ErrClaim},
 		{"clock", bid, "Going once!", ErrClaim},
@@ -56,6 +78,11 @@ func TestLiveLinesMatchTheState(t *testing.T) {
 		{"nothing", bid, "!!!", ErrUnreadable},
 		{"real sale", sold, "Hooray, Ben wins the bears for $45!", nil},
 		{"wrong winner", sold, "Hooray, Nora wins the bears!", ErrName},
+		{"wrong winner in small letters", sold, "Hooray, ivy wins!", ErrName},
+		{"wrong receiver", sold, "The bears go home to ivy!", ErrName},
+		{"stranger wins", sold, "hooray, alex wins the bears!", ErrName},
+		{"item goes to nobody we know", sold, "It goes to alex!", ErrName},
+		{"wrong price paid", sold, "Ben wins the bears for $50!", ErrNumber},
 		{"intro", open, "Item number seven, friends! It is Gummy Bear Mountain, a sugary summit!", nil},
 		{"intro with a price", open, "Bids open at twenty dollars!", ErrNumber},
 		{"payout", pot, "The pot pays ten dollars to everyone!", nil},

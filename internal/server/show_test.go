@@ -222,6 +222,7 @@ func TestAuctionNeverWaitsForPedro(t *testing.T) {
 	for name, trouble := range map[string]func(r *showRig){
 		"hangs":          func(r *showRig) { r.pi.hang = true },
 		"is down":        func(r *showRig) { r.pi.down = true },
+		"never came up":  func(r *showRig) { r.pi.down, r.a.pedro.started = true, false },
 		"fails":          func(r *showRig) { r.pi.err = errors.New("no model") },
 		"forgets":        func(r *showRig) { r.pi.say = quiet },
 		"wrong tool":     func(r *showRig) { r.pi.say = func(string) (string, string) { return "", "sold" } },
