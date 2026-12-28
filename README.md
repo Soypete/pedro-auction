@@ -2,6 +2,10 @@
 
 A party game for a Mac, a TV and a phone. 29 players each get $100 of pretend money and bid on 29 candy prizes. The TV shows the item, the bids and the clock, and the host runs it from a phone. With a speech model, PedroBot calls the auction aloud and can hear bids like "Nora, forty five". With a language model, Pedro becomes the auctioneer: he opens and introduces the items, reacts to bids and announces steals and payouts. The app keeps the bids, the clock and the money, and the host can stop him at any time.
 
+[![Watch the demo: Pedro runs a candy auction](https://img.youtube.com/vi/DlgX2wRVoYE/maxresdefault.jpg)](https://youtu.be/DlgX2wRVoYE)
+
+[Watch the 4-minute demo](https://youtu.be/DlgX2wRVoYE): Kei setup, four computer voices bidding, and Kei refusing a transfer.
+
 ![The TV page: Otto leads at $45 for the Licorice Rope](docs/images/tv.png)
 
 The players here are invented. [Use your own](#make-it-yours).
